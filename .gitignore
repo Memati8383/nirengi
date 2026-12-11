@@ -15,3 +15,7 @@ desktop.ini
 *.log
 .tmp/
 .env
+
+# Depo kokunde gecici test JSON dosyalari
+/*.json
+
