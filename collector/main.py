@@ -18,7 +18,18 @@ import json
 from pathlib import Path
 
 from collector import schema
-from collector.sources import afad, airquality, planes, satellites, weather
+from collector.sources import (
+    afad,
+    airquality,
+    gazete,
+    ibb_traffic,
+    istanbul_transit,
+    izmir,
+    planes,
+    satellites,
+    tcmb,
+    weather,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "docs" / "data"
@@ -85,6 +96,61 @@ SOURCE_SPECS: list[dict] = [
         "stale_after": 21600,
         "url": "https://celestrak.org/NORAD/elements/",
         "license": "CelesTrak, serbest kullanım",
+    },
+    {
+        "id": "ibb_traffic",
+        "name": "İstanbul trafik indeksi (İBB)",
+        "file": "ibb_traffic.json",
+        "layer": "traffic",
+        "collector": ibb_traffic.collect,
+        "min_interval": 300,
+        "stale_after": 1800,
+        "url": "https://data.ibb.gov.tr/dataset/istanbul-trafik-indeksi",
+        "license": "İBB açık veri",
+    },
+    {
+        "id": "istanbul_transit",
+        "name": "İstanbul raylı sistem (İBB)",
+        "file": "istanbul_transit.json",
+        "layer": "transit",
+        "collector": istanbul_transit.collect,
+        "min_interval": 86400,
+        "stale_after": 259200,
+        "url": "https://data.ibb.gov.tr/dataset/rayli-sistem-istasyon-noktalari-verisi",
+        "license": "İBB açık veri",
+    },
+    {
+        "id": "izmir",
+        "name": "İzmir ulaşım noktaları",
+        "file": "izmir.json",
+        "layer": "izmir",
+        "collector": izmir.collect,
+        "min_interval": 21600,
+        "stale_after": 172800,
+        "url": "https://acikveri.bizizmir.com/",
+        "license": "İzmir Açık Veri",
+    },
+    {
+        "id": "tcmb",
+        "name": "TCMB gösterge kurları",
+        "file": "tcmb.json",
+        "layer": None,
+        "collector": tcmb.collect,
+        "min_interval": 3600,
+        "stale_after": 93600,
+        "url": "https://www.tcmb.gov.tr/kurlar/today.xml",
+        "license": "TCMB, kamuya açık",
+    },
+    {
+        "id": "gazete",
+        "name": "Resmî Gazete fihristi",
+        "file": "gazete.json",
+        "layer": None,
+        "collector": gazete.collect,
+        "min_interval": 1800,
+        "stale_after": 43200,
+        "url": "https://www.resmigazete.gov.tr/",
+        "license": "Kamuya açık resmî yayın",
     },
 ]
 
@@ -215,8 +281,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{spec['id']:<12} {status}")
 
     # Kaynak listesinden çıkarılmış eski girdileri koru (veri kaybı olmasın).
+    # --only ile kısmi çalıştırmada diğer kayıtlı kaynakların son durumu korunur.
+    known = {spec["id"] for spec in SOURCE_SPECS}
     for source_id, entry in old_entries.items():
-        if source_id not in new_entries and not only:
+        if source_id in known and source_id not in new_entries:
             new_entries[source_id] = entry
 
     order = []

@@ -18,7 +18,7 @@
     var t = Date.parse(iso);
     if (!isFinite(t)) return "bilinmiyor";
     var sec = Math.max(0, Math.floor(((now || Date.now()) - t) / 1000));
-    if (sec < 45) return "az önce";
+    if (sec < 45) return "az";
     if (sec < 3600) return Math.round(sec / 60) + " dk";
     if (sec < 86400) return Math.round(sec / 3600) + " sa";
     return Math.round(sec / 86400) + " gün";

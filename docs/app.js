@@ -155,7 +155,7 @@
     var map = state.map;
     if (!map || !state.styleReady) return;
     // Çizim sırası: alttan üste.
-    var order = ["weather", "airquality", "poi", "traffic", "transit", "planes", "ais", "firms", "satellites", "earthquakes"];
+    var order = ["weather", "airquality", "poi", "transit", "izmir", "planes", "ais", "firms", "satellites", "traffic", "earthquakes"];
     order.forEach(function (id) {
       var layer = layerById(id);
       if (!layer) return;
@@ -316,7 +316,7 @@
         id: id + "-i", type: "symbol", source: src,
         layout: {
           "icon-image": "plane-symbol",
-          "icon-size": ["interpolate", ["linear"], ["zoom"], 4, 0.3, 7, 0.52, 10, 0.85],
+          "icon-size": ["interpolate", ["linear"], ["zoom"], 4, 0.18, 7, 0.3, 10, 0.52],
           "icon-rotate": ["coalesce", ["get", "track"], 0],
           "icon-rotation-alignment": "map",
           "icon-allow-overlap": true,
@@ -539,8 +539,9 @@
       var hist = (state.data.traffic && state.data.traffic.history) || [];
       if (hist.length > 1) rows.push("<dt>Son 12 sa</dt><dd>" + sparkline(hist) + "</dd>");
     } else if (layer.kind === "transit") {
-      row("Hat", U.escapeHtml(p.line || "—"));
-      row("Yön", U.escapeHtml(p.direction || "—"));
+      row("Ad", U.escapeHtml(p.name || p.label || "—"));
+      if (p.line) row("Hat", U.escapeHtml(p.line));
+      row("Tür", U.escapeHtml(p.mode || p.direction || "—"));
       row("Güncelleme", U.fmtTime(p.updated_at));
     } else if (layer.kind === "poi") {
       row("Ad", U.escapeHtml(p.name || "—"));
@@ -593,7 +594,7 @@
     var layerId = hit.layer.id.replace(/-(c|t|i|halo)$/, "");
     var layer = layerById(layerId);
     if (!layer) return;
-    openPopup(layer, hit.feature);
+    openPopup(layer, hit.feature || hit);
   }
 
   function openPopup(layer, feature) {
@@ -675,6 +676,7 @@
 
   function countOf(layer, json) {
     if (!json) return 0;
+    if (layer.id === "traffic") return (json.history || []).length || (json.features ? json.features.length : 0);
     if (json.features) return json.features.length;
     if (layer.id === "satellites" && json.satellites) return json.satellites.length;
     if (layer.id === "tcmb" && json.rates) return Object.keys(json.rates).length;
@@ -1051,9 +1053,9 @@
     var html = '<div class="gazette-head"><strong>' + fmtDate(data.date) + "</strong>" +
       (data.issue_no ? "<span>Sayı " + U.escapeHtml(data.issue_no) + "</span>" : "") +
       "<span>· " + U.fmtAge(data.fetched_at) + " önce</span></div>";
-    data.sections.slice(0, 4).forEach(function (section) {
+    data.sections.slice(0, 6).forEach(function (section) {
       html += '<div class="gazette-section"><h3>' + U.escapeHtml(section.title) + "</h3>";
-      (section.items || []).slice(0, 8).forEach(function (item) {
+      (section.items || []).slice(0, 10).forEach(function (item) {
         html += '<a class="gazette-item" href="' + U.escapeHtml(item.url) + '" target="_blank" rel="noopener">' +
           U.escapeHtml(item.title) + "</a>";
       });

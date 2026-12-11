@@ -71,9 +71,14 @@
       staleAfter: 1800, sourceName: "İBB", archive: true
     },
     {
-      id: "transit", name: "İETT araçları", sourceId: "iett", file: "iett.json",
+      id: "transit", name: "İstanbul raylı sistem", sourceId: "istanbul_transit", file: "istanbul_transit.json",
       kind: "transit", icon: "transit", color: "#c084fc", defaultOn: false,
-      staleAfter: 1800, sourceName: "İBB / İETT", archive: true
+      staleAfter: 259200, sourceName: "İBB / Metro İstanbul", archive: true
+    },
+    {
+      id: "izmir", name: "İzmir ulaşım", sourceId: "izmir", file: "izmir.json",
+      kind: "transit", icon: "transit", color: "#a78bfa", defaultOn: false,
+      staleAfter: 172800, sourceName: "İzmir Açık Veri", archive: true
     },
     {
       id: "poi", name: "Hastaneler (OSM)", sourceId: "osm", file: "osm.json",
@@ -96,7 +101,6 @@
   var SIDE_SOURCES = [
     { id: "tcmb", name: "TCMB kurları", file: "tcmb.json", staleAfter: 93600, sourceName: "TCMB" },
     { id: "gazete", name: "Resmî Gazete", file: "gazete.json", staleAfter: 93600, sourceName: "Resmî Gazete" },
-    { id: "izmir", name: "İzmir açık veri", file: "izmir.json", staleAfter: 10800, sourceName: "İzmir Açık Veri" },
     { id: "usgs", name: "Deprem yedeği", file: null, staleAfter: 1800, sourceName: "USGS" }
   ];
 
