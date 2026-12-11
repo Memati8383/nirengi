@@ -33,7 +33,7 @@ jobs:
           # Opsiyonel katmanlar. Secret yoksa ilgili katman gizlenir, iş bozulmaz.
           FIRMS_MAP_KEY: ${{ secrets.FIRMS_MAP_KEY }}
           AISSTREAM_KEY: ${{ secrets.AISSTREAM_KEY }}
-        run: python collector/main.py
+        run: python -m collector.main
 
       - name: JSON dosyalarını doğrula
         run: |

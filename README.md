@@ -13,8 +13,8 @@ veri toplama işi GitHub Actions içinde ücretsiz dakikalarla döner. Aylık ma
 | Faz | Kapsam | Durum |
 | --- | --- | --- |
 | 0 | İskelet: harita, katman paneli, manifest, Actions hattı, Pages | tamam |
-| 1 | P0: deprem, uçak, uydu, hava, hava kalitesi | sürüyor |
-| 2 | P1: İBB trafik, İETT, İzmir, TCMB, Resmî Gazete | sırada |
+| 1 | P0: deprem, uçak, uydu, hava, hava kalitesi | tamam |
+| 2 | P1: İBB trafik, İETT, İzmir, TCMB, Resmî Gazete | sürüyor |
 | 3 | Cila: mobil, tema, arama, popup, SOURCES.md | sırada |
 | 4 | P2: OSM POI, FIRMS, AIS (opsiyonel) | sırada |
 

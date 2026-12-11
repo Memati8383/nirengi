@@ -3,35 +3,93 @@
 Her kaynak bağımsızdır: biri çökerse yalnızca manifest'teki durumu bozulur,
 o kaynağın son iyi JSON dosyası korunur, diğer kaynaklar çalışmaya devam eder.
 
-Kullanım:
-    python collector/main.py              # zamanlanmış çalışma (min_interval'a uyar)
-    python collector/main.py --force      # bekleme sürelerini yok say
-    python collector/main.py --only afad,tcmb
-    python collector/main.py --dry-run    # diske yazmadan dene
+Depo kökünden paket olarak çalıştırılır (collector/http.py stdlib http ile
+karışmasın diye):
+
+    python -m collector.main              # zamanlanmış çalışma (min_interval'a uyar)
+    python -m collector.main --force      # bekleme sürelerini yok say
+    python -m collector.main --only afad,tcmb
+    python -m collector.main --dry-run    # diske yazmadan dene
 """
 from __future__ import annotations
 
 import argparse
-import sys
+import json
 from pathlib import Path
+
+from collector import schema
+from collector.sources import afad, airquality, planes, satellites, weather
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "docs" / "data"
 MANIFEST_PATH = DATA_DIR / "manifest.json"
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-
-import schema  # noqa: E402
-
 # ---------------------------------------------------------------------------
 # Kaynak kayıtları.
 # collector: () -> {"data": ..., "count": int, "note": str|None, "source_url": str|None}
 # min_interval: iki başarılı çalışma arasındaki en kısa süre (saniye)
+# stale_after: bu yaştan sonra arayüz "eski veri" etiketi basar
 # ---------------------------------------------------------------------------
-SOURCE_SPECS: list[dict] = []
+SOURCE_SPECS: list[dict] = [
+    {
+        "id": "afad",
+        "name": "Depremler (AFAD, yedek USGS)",
+        "file": "afad.json",
+        "layer": "earthquakes",
+        "collector": afad.collect,
+        "min_interval": 300,
+        "stale_after": 1800,
+        "url": "https://deprem.afad.gov.tr/",
+        "license": "AFAD açık veri",
+    },
+    {
+        "id": "weather",
+        "name": "Hava durumu (Open-Meteo)",
+        "file": "weather.json",
+        "layer": "weather",
+        "collector": weather.collect,
+        "min_interval": 600,
+        "stale_after": 10800,
+        "url": "https://open-meteo.com/",
+        "license": "CC BY 4.0 (Open-Meteo)",
+    },
+    {
+        "id": "airquality",
+        "name": "Hava kalitesi (Open-Meteo)",
+        "file": "airquality.json",
+        "layer": "airquality",
+        "collector": airquality.collect,
+        "min_interval": 600,
+        "stale_after": 10800,
+        "url": "https://open-meteo.com/en/docs/air-quality-api",
+        "license": "CC BY 4.0 (Open-Meteo)",
+    },
+    {
+        "id": "planes",
+        "name": "Uçak arşivi (adsb.lol)",
+        "file": "planes.json",
+        "layer": "planes",
+        "collector": planes.collect,
+        "min_interval": 300,
+        "stale_after": 1800,
+        "url": "https://adsb.lol/",
+        "license": "adsb.lol açık veri (ODbL veri kaynağı)",
+    },
+    {
+        "id": "satellites",
+        "name": "Uydu TLE arşivi (CelesTrak)",
+        "file": "satellites.json",
+        "layer": "satellites",
+        "collector": satellites.collect,
+        "min_interval": 21600,
+        "stale_after": 21600,
+        "url": "https://celestrak.org/NORAD/elements/",
+        "license": "CelesTrak, serbest kullanım",
+    },
+]
 
 
-def build_entry(spec: dict, prev: dict, *, now: str) -> dict:
+def build_entry(spec: dict, prev: dict) -> dict:
     return {
         "id": spec["id"],
         "name": spec["name"],
@@ -51,12 +109,9 @@ def build_entry(spec: dict, prev: dict, *, now: str) -> dict:
     }
 
 
-def finish_entry(entry: dict, now: str) -> dict:
-    entry["stale"] = bool(
-        not entry.get("last_success")
-        or (schema.now_utc().timestamp() - _parse_epoch(entry["last_success"]))
-        > entry.get("stale_after_seconds", 3600)
-    )
+def finish_entry(entry: dict) -> dict:
+    age = schema.now_utc().timestamp() - _parse_epoch(entry.get("last_success"))
+    entry["stale"] = bool(not entry.get("last_success") or age > entry.get("stale_after_seconds", 3600))
     return entry
 
 
@@ -73,7 +128,7 @@ def _parse_epoch(value: str | None) -> float:
 
 def run_source(spec: dict, prev: dict, *, force: bool) -> tuple[dict, str]:
     """Tek kaynağı çalıştırır; manifest girdisi ve insan okur durum döner."""
-    entry = build_entry(spec, prev, now=schema.iso())
+    entry = build_entry(spec, prev)
 
     if spec.get("optional") and spec.get("requires_env"):
         import os
@@ -85,7 +140,7 @@ def run_source(spec: dict, prev: dict, *, force: bool) -> tuple[dict, str]:
                 "count": 0,
                 "note": "anahtar tanımlı değil, katman gizli",
             })
-            return finish_entry(entry, schema.iso()), "atlandı (anahtar yok)"
+            return finish_entry(entry), "atlandı (anahtar yok)"
 
     last_success = prev.get("last_success")
     min_interval = int(spec.get("min_interval", 0))
@@ -93,8 +148,6 @@ def run_source(spec: dict, prev: dict, *, force: bool) -> tuple[dict, str]:
         age = schema.now_utc().timestamp() - _parse_epoch(last_success)
         if age < min_interval:
             return prev, f"beklemede ({int(age)}s / {min_interval}s)"
-        if spec.get("file") and not (DATA_DIR / spec["file"]).exists():
-            pass  # dosya yoksa yine de topla
 
     try:
         result = spec["collector"]()
@@ -113,14 +166,18 @@ def run_source(spec: dict, prev: dict, *, force: bool) -> tuple[dict, str]:
         })
         if result.get("source_url"):
             entry["url"] = result["source_url"]
-        return finish_entry(entry, schema.iso()), f"{count} kayıt"
+        return finish_entry(entry), f"{count} kayıt"
     except Exception as exc:  # noqa: BLE001 - her hata manifest'e yazılır
         message = f"{type(exc).__name__}: {exc}"
         entry.update({
             "last_error": message[:400],
             "last_error_at": schema.iso(),
         })
-        return finish_entry(entry, schema.iso()), f"HATA {message[:160]}"
+        return finish_entry(entry), f"HATA {message[:160]}"
+
+
+def json_sources(value) -> str:
+    return json.dumps(value or [], ensure_ascii=False, sort_keys=True)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -141,7 +198,7 @@ def main(argv: list[str] | None = None) -> int:
     if only:
         missing = only - {s["id"] for s in specs}
         if missing:
-            print(f"bilinmeyen kaynak: {', '.join(sorted(missing))}", file=sys.stderr)
+            print(f"bilinmeyen kaynak: {', '.join(sorted(missing))}")
 
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     old_manifest = schema.read_json(MANIFEST_PATH, {}) or {}
@@ -151,14 +208,11 @@ def main(argv: list[str] | None = None) -> int:
     old_order = [s.get("id") for s in old_manifest.get("sources", []) if isinstance(s, dict)]
 
     new_entries: dict[str, dict] = {}
-    changed = False
     for spec in specs:
         prev = old_entries.get(spec["id"], {})
         entry, status = run_source(spec, prev, force=args.force)
         new_entries[spec["id"]] = entry
         print(f"{spec['id']:<12} {status}")
-        if entry != prev:
-            changed = True
 
     # Kaynak listesinden çıkarılmış eski girdileri koru (veri kaybı olmasın).
     for source_id, entry in old_entries.items():
@@ -169,11 +223,8 @@ def main(argv: list[str] | None = None) -> int:
     for spec in SOURCE_SPECS:
         if spec["id"] in new_entries and spec["id"] not in order:
             order.append(spec["id"])
-    for source_id in old_order:
+    for source_id in old_order + list(new_entries):
         if source_id in new_entries and source_id not in order:
-            order.append(source_id)
-    for source_id in new_entries:
-        if source_id not in order:
             order.append(source_id)
 
     sources = [new_entries[source_id] for source_id in order]
@@ -186,24 +237,19 @@ def main(argv: list[str] | None = None) -> int:
     content_changed = json_sources(old_manifest.get("sources")) != json_sources(sources)
     if content_changed or not MANIFEST_PATH.exists():
         manifest["generated_at"] = schema.iso()
-        changed = True
+    else:
+        manifest["generated_at"] = old_manifest.get("generated_at")
 
     if args.dry_run:
-        print(f"[dry-run] {len(sources)} kaynak, değişiklik: {changed}")
+        print(f"[dry-run] {len(sources)} kaynak, değişiklik: {content_changed}")
         return 0
 
-    if changed:
+    if content_changed or not MANIFEST_PATH.exists():
         schema.write_json(MANIFEST_PATH, manifest)
         print(f"manifest yazıldı: {MANIFEST_PATH} ({len(sources)} kaynak)")
     else:
         print("değişiklik yok")
     return 0
-
-
-def json_sources(value) -> str:
-    import json
-
-    return json.dumps(value or [], ensure_ascii=False, sort_keys=True)
 
 
 if __name__ == "__main__":

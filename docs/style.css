@@ -194,7 +194,7 @@ html[data-theme="light"] #theme-btn .icon-moon { display: block; }
   top: calc(var(--topbar-h) + 22px);
   left: 12px;
   width: 312px;
-  max-height: calc(100vh - var(--topbar-h) - 190px);
+  max-height: calc(100vh - var(--topbar-h) - 70px);
   display: flex;
   flex-direction: column;
   background: var(--panel);
@@ -345,9 +345,10 @@ html[data-theme="light"] #theme-btn .icon-moon { display: block; }
 #bottom-panel {
   position: fixed;
   z-index: 20;
-  left: 12px;
-  bottom: 36px;
-  width: 400px;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 34px;
+  width: 470px;
   max-width: calc(100vw - 24px);
   display: flex;
   flex-direction: column;
@@ -630,6 +631,7 @@ html[data-theme="light"] #theme-btn .icon-moon { display: block; }
     bottom: 0;
     width: auto;
     max-width: none;
+    transform: none;
     border-radius: 16px 16px 0 0;
     border-bottom: 0;
     padding-bottom: env(safe-area-inset-bottom, 0);

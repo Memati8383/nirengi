@@ -24,7 +24,8 @@
     popup: null,
     sat: { tle: [], records: [], updated: null, timer: null },
     toastTimer: null,
-    booted: false
+    booted: false,
+    styleReady: false
   };
 
   /* ---------- yardımcılar ---------- */
@@ -106,10 +107,15 @@
 
     map.on("error", function (ev) {
       // Stil kaynak hataları tüm uygulamayı düşürmesin; sadece uyarı bırak.
-      if (ev && ev.error) console.warn("harita:", ev.error.message || ev.error);
+      if (ev && ev.error) {
+        var message = ev.error.message || String(ev.error);
+        state.errors.__map = message;
+        console.warn("harita:", message);
+      }
     });
 
     map.on("load", function () {
+      state.styleReady = true;
       prepareIcons();
       addBaseHitLayers();
       renderAllLayers();
@@ -117,6 +123,7 @@
     });
 
     map.on("style.load", function () {
+      state.styleReady = true;
       if (!state.booted) return;
       prepareIcons();
       addBaseHitLayers();
@@ -146,12 +153,32 @@
 
   function renderAllLayers() {
     var map = state.map;
-    if (!map || !map.isStyleLoaded()) return;
+    if (!map || !state.styleReady) return;
     // Çizim sırası: alttan üste.
     var order = ["weather", "airquality", "poi", "traffic", "transit", "planes", "ais", "firms", "satellites", "earthquakes"];
     order.forEach(function (id) {
       var layer = layerById(id);
-      if (layer) applyLayer(layer);
+      if (!layer) return;
+      try {
+        applyLayer(layer);
+      } catch (err) {
+        state.errors["__render_" + id] = String(err && err.message || err);
+        console.warn("katman çizilemedi:", id, err && err.message);
+      }
+    });
+    state.errors.__lastRender = Date.now();
+  }
+
+  function requestRender() {
+    var map = state.map;
+    if (!map) return;
+    if (state.styleReady) {
+      renderAllLayers();
+      return;
+    }
+    map.once("style.load", function () {
+      state.styleReady = true;
+      renderAllLayers();
     });
   }
 
@@ -181,12 +208,19 @@
 
   function applyLayer(layer) {
     var map = state.map;
-    if (!map || !map.isStyleLoaded()) return;
+    if (!map || !state.styleReady) {
+      state.errors.__skipStyle = (state.errors.__skipStyle || 0) + 1;
+      return;
+    }
     var on = !!state.enabled[layer.id];
     var data = state.data[layer.id];
 
     removeSourceSafe("src-" + layer.id);
-    if (!on || !data) return;
+    if (!on || !data) {
+      state.errors.__skipNoData = (state.errors.__skipNoData || 0) + 1;
+      return;
+    }
+    if (layer.kind === "satellites" && !data.features) return; // yörünge hesabı gelene kadar bekle
 
     try {
       map.addSource("src-" + layer.id, { type: "geojson", data: data });
@@ -194,7 +228,9 @@
       specs.forEach(function (spec) {
         if (!map.getLayer(spec.id)) map.addLayer(spec);
       });
+      state.errors.__added = (state.errors.__added || 0) + 1;
     } catch (e) {
+      state.errors["__add_" + layer.id] = String(e && e.message || e);
       console.warn("katman eklenemedi:", layer.id, e && e.message);
     }
   }
@@ -232,7 +268,7 @@
       return [{
         id: id + "-c", type: "circle", source: src,
         paint: {
-          "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 4, 6, 7, 9, 11],
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 3, 6, 5.5, 9, 9],
           "circle-color": ["interpolate", ["linear"], ["coalesce", ["get", "temperature"], 15],
             -10, "#4f8cff", 0, "#64b5ff", 10, "#6fd3b3", 20, "#ffd166", 30, "#ff8a5c", 40, "#ff5a5a"],
           "circle-opacity": 0.9,
@@ -240,7 +276,7 @@
           "circle-stroke-color": "rgba(5,10,20,0.55)"
         }
       }, {
-        id: id + "-t", type: "symbol", source: src, minzoom: 4.4,
+        id: id + "-t", type: "symbol", source: src, minzoom: 6.7,
         layout: {
           "text-field": ["concat", ["to-string", ["round", ["coalesce", ["get", "temperature"], 0]]], "°"],
           "text-font": font,
@@ -280,13 +316,13 @@
         id: id + "-i", type: "symbol", source: src,
         layout: {
           "icon-image": "plane-symbol",
-          "icon-size": ["interpolate", ["linear"], ["zoom"], 4, 0.55, 7, 0.85, 10, 1.1],
+          "icon-size": ["interpolate", ["linear"], ["zoom"], 4, 0.3, 7, 0.52, 10, 0.85],
           "icon-rotate": ["coalesce", ["get", "track"], 0],
           "icon-rotation-alignment": "map",
           "icon-allow-overlap": true,
           "icon-ignore-placement": true
         },
-        paint: { "icon-color": "#8cc8ff", "icon-halo-width": 1, "icon-halo-color": "rgba(5,10,20,0.8)" }
+        paint: { "icon-color": "#8cc8ff", "icon-halo-width": 0.6, "icon-halo-color": "rgba(5,10,20,0.75)" }
       }, {
         id: id + "-t", type: "symbol", source: src, minzoom: 7.2,
         layout: {
@@ -400,7 +436,7 @@
 
   function prepareIcons() {
     var map = state.map;
-    if (!map || !map.isStyleLoaded()) return;
+    if (!map) return;
     if (map.hasImage("plane-symbol")) return;
     var size = 64;
     var canvas = document.createElement("canvas");
@@ -627,7 +663,7 @@
       };
       delete state.errors[layer.id];
       afterData(layer, json);
-      if (state.map && state.map.isStyleLoaded()) applyLayer(layer);
+      requestRender();
       renderLayerPanel();
       updateTabData();
     }).catch(function (err) {
@@ -740,7 +776,7 @@
 
   function updateSatellitePositions() {
     var map = state.map;
-    if (!map || !state.sat.records.length || !map.isStyleLoaded()) return;
+    if (!map || !state.sat.records.length || !state.styleReady) return;
     if (!state.enabled.satellites) return;
     var now = new Date();
     var gmst = window.satellite.gstime(now);
@@ -774,9 +810,10 @@
       } catch (e) { /* konum hesabı hatası o uyduyu atlar */ }
     });
     var fc = { type: "FeatureCollection", features: features };
+    state.data.satellites = fc;
     var src = map.getSource("src-satellites");
     if (src) src.setData(fc);
-    state.data.satellites = fc;
+    else requestRender();
   }
 
   /* ---------- panel ---------- */
@@ -850,7 +887,7 @@
       if (input.checked && !state.data[id] && layer.file) {
         loadLayer(layer, src);
       }
-      applyLayer(layer);
+      requestRender();
       renderLayerPanel();
     });
   }
@@ -1156,6 +1193,12 @@
   function boot() {
     initTheme();
     loadSavedLayers();
+    window.addEventListener("error", function (e) {
+      state.errors.__window = String((e && e.message) || e);
+    });
+    window.addEventListener("unhandledrejection", function (e) {
+      state.errors.__promise = String((e && e.reason && (e.reason.message || e.reason)) || e);
+    });
     initMap();
     bindChrome();
     state.booted = true;
@@ -1166,6 +1209,10 @@
     });
 
     setInterval(function () { loadManifest(false); }, 60000);
+
+    // Hata ayıklama ve sağlık kontrolü için iç durumu paylaş (gizli veri yok).
+    window.NIRENGI_APP = state;
+    state.render = renderAllLayers;
   }
 
   if (document.readyState === "loading") {
