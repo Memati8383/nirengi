@@ -1,0 +1,70 @@
+# Nirengi
+
+Türkiye açık veri panosu. Deprem, uçak, uydu, hava, trafik, ekonomi — tek haritada.
+
+**https://memati8383.github.io/nirengi/**
+
+Nirengi, Türkiye odaklı açık veri kaynaklarını tek bir tam ekran haritada toplar. Sunucusu, veritabanı,
+üyelik sistemi ve zorunlu API anahtarı yoktur. Site GitHub Pages üzerinde saf statik dosyalardan çalışır,
+veri toplama işi GitHub Actions içinde ücretsiz dakikalarla döner. Aylık maliyet: 0 TL.
+
+## Durum
+
+| Faz | Kapsam | Durum |
+| --- | --- | --- |
+| 0 | İskelet: harita, katman paneli, manifest, Actions hattı, Pages | tamam |
+| 1 | P0: deprem, uçak, uydu, hava, hava kalitesi | sürüyor |
+| 2 | P1: İBB trafik, İETT, İzmir, TCMB, Resmî Gazete | sırada |
+| 3 | Cila: mobil, tema, arama, popup, SOURCES.md | sırada |
+| 4 | P2: OSM POI, FIRMS, AIS (opsiyonel) | sırada |
+
+## Mimari
+
+İki tür katman vardır:
+
+- **Canlı katmanlar** doğrudan tarayıcıdan çekilir (CORS açıksa): uçak konumları (adsb.lol),
+  uydu yörüngeleri (CelesTrak TLE + tarayıcıda satellite.js). Uçak katmanı için CORS kapalıysa
+  uygulama Actions arşivine düşer ve bunu arayüzde açıkça "arşiv" olarak etiketler.
+- **Arşiv katmanları** GitHub Actions tarafından toplanır, `docs/data/*.json` olarak repoya yazılır,
+  statik site bu dosyaları okur: deprem, hava, hava kalitesi, trafik, toplu taşıma, ekonomi, resmî yayın.
+
+```
+collect.yml (cron */15) -> collector/ (Python, sıfır bağımlılık) -> docs/data/*.json -> Pages -> tarayıcı
+```
+
+## Kurulum (yerel)
+
+```bash
+python collector/main.py          # docs/data/*.json dosyalarını üretir
+python -m http.server 8000 -d docs
+# http://localhost:8000
+```
+
+Build adımı yok. Harita kütüphanesi ve yörünge hesabı CDN'den sabit sürümle yüklenir.
+
+## Kaynaklar ve lisanslar
+
+Tam liste, URL'ler, lisanslar, atıf metinleri ve yedek kaynaklar: [SOURCES.md](SOURCES.md).
+
+## Sınırlar
+
+Nirengi bir kişi arama, plaka sorgulama veya hedef takip aracı değildir. Bilerek dışarıda tutulanlar:
+
+- Kişi, plaka, özel jet sahibi veya gemi sahibi eşleştirmesi/takibi (KVKK).
+- Telsiz/polis telsizi canlı dinletme. Sadece istasyon dizini bağlantısı verilebilir.
+- CCTV kamera yayını veya yeniden yayını.
+- Yasaklı askerî bölge koordinatı/görüntüsü; OSM'de `military=*` nesneleri filtrelenir.
+- Kazıma ile toplu veri çekme; yalnızca SOURCES.md'de listelenen uç noktalar, tanımlayıcı User-Agent,
+  günde en fazla bir kez nazik istekler.
+- Kişisel veri içeren alanların yayını. Uçak/gemi katmanları anonim hareket düzeyinde kalır.
+
+## Notlar
+
+- GitHub cron gecikir; `*/15` yazan iş pratikte 15-40 dakikada bir çalışır. Arayüz "son güncelleme"
+  yaşını gösterir ve eşiği aşınca "eski veri" etiketi basar.
+- API anahtarı gerektiren katmanlar (FIRMS, AIS) varsayılan olarak kapalıdır; anahtar yoksa katman
+  listede görünmez, uygulama bozulmaz. Anahtarlar yalnızca GitHub Actions secret olarak kullanılır.
+
+## Lisans
+
+MIT — Copyright (c) 2026 Memati8383. Veri kaynaklarının lisansları ayrıdır, SOURCES.md'ye bakın.
