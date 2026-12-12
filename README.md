@@ -300,6 +300,20 @@ Veriler bilgi amaçlıdır; resmî uyarı, afet müdahale veya yatırım kararı
 
 Kredi kartı, abonelik, alan adı veya API anahtarı gerekmez. Ücretli bir kaynağa geçilmesi gerekirse katman eklenmez; anahtarsız ilke korunur.
 
+### Depo büyümesi
+
+Veri dosyaları her turda commit edildiği için git geçmişi yavaşça büyür. 10 dakikalık döngüde yılda yaklaşık **1–1,5 GB** birikir; GitHub'ın Pages deposu için önerdiği 1 GB sınırına yaklaşır. Eski veri sürümlerine ihtiyaç yoktur, bu yüzden yılda bir kez geçmiş tek commit'e indirilebilir:
+
+```bash
+git checkout --orphan temiz
+git add -A
+git commit -m "chore: veri geçmişini sıkıştır"
+git branch -M main
+git push --force origin main
+```
+
+Bu işlem yalnızca geçmişi kısaltır; çalışma ağacı ve son veri değişmez. Alternatif olarak `collect.yml` içindeki cron satırı `14,44 * * * *` yapılarak 30 dakikaya dönülebilir; büyüme yaklaşık üçte bire iner.
+
 ## Katkı
 
 Hata bildirimi ve öneri için GitHub Issues kullanın. Yeni bir kaynak önerirken şunları belirtin:
