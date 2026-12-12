@@ -1,31 +1,18 @@
-/* Katman tanımları, simgeler ve harita stilleri. Uygulama mantığı app.js'te. */
+/* Nirengi katman kataloğu.
+ *
+ * Bu dosya yalnızca veri ve görsel tanım taşır; davranış app.js içindedir.
+ * Bir katmanın "kimliği" id alanıdır ve localStorage'da bu id saklanır.
+ */
 (function () {
   "use strict";
 
-  // Harita stilleri: OpenFreeMap, anahtarsız ve ücretsiz.
+  // Harita stilleri OpenFreeMap üzerinden gelir: anahtarsız, ücretsiz, vektör.
   var MAP_STYLES = {
     dark: "https://tiles.openfreemap.org/styles/dark",
     light: "https://tiles.openfreemap.org/styles/positron"
   };
 
-  // adsb.lol tarayıcıya CORS başlığı göndermiyor (2026-12-12'de doğrulandı).
-  // Bu yüzden uçak katmanı Actions arşivinden okunur ve arayüzde "arşiv" olarak
-  // etiketlenir. CORS ileride açılırsa bu bayrağı true yapmak yeterli.
-  var LIVE_ADSB = false;
-  var ADSB_CENTERS = [
-    { name: "İstanbul", lat: 41.01, lon: 28.97 },
-    { name: "Ankara", lat: 39.93, lon: 32.86 },
-    { name: "İzmir", lat: 38.42, lon: 27.14 },
-    { name: "Antalya", lat: 36.9, lon: 30.71 },
-    { name: "Adana", lat: 37.0, lon: 35.32 },
-    { name: "Trabzon", lat: 41.0, lon: 39.72 },
-    { name: "Diyarbakır", lat: 37.91, lon: 40.24 },
-    { name: "Van", lat: 38.49, lon: 43.38 },
-    { name: "Bodrum", lat: 37.03, lon: 27.43 },
-    { name: "Gaziantep", lat: 37.07, lon: 37.38 }
-  ];
-  var ADSB_RADIUS_NM = 180;
-
+  // Panelde ve haritada kullanılan çizgi simgeleri. Renk CSS tarafından verilir.
   var ICONS = {
     quake: '<svg viewBox="0 0 24 24"><path d="M2 12h4l2-5 3 10 2.5-7 2 4h6.5"/></svg>',
     plane: '<svg viewBox="0 0 24 24"><path d="M21 12 3 19l4-7-4-7 18 7Z"/></svg>',
@@ -41,94 +28,81 @@
     drop: '<svg viewBox="0 0 24 24"><path d="M12 3s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11Z"/></svg>'
   };
 
+  // Panelde görünen sıra bu dizidir; grup başlıkları GROUPS sırasına göre çizilir.
   var LAYERS = [
     {
       id: "earthquakes", name: "Depremler", sourceId: "afad", file: "afad.json",
-      group: "afet",
-      kind: "quakes", icon: "quake", color: "#ff6b6b", defaultOn: true,
-      staleAfter: 3600, sourceName: "AFAD", archive: true
-    },
-    {
-      id: "weather", name: "Hava", sourceId: "weather", file: "weather.json",
-      group: "hava",
-      kind: "weather", icon: "weather", color: "#6ea8ff", defaultOn: true,
-      staleAfter: 10800, sourceName: "Open-Meteo", archive: true
-    },
-    {
-      id: "airquality", name: "Hava kalitesi", sourceId: "airquality", file: "airquality.json",
-      group: "hava",
-      kind: "air", icon: "air", color: "#4ade80", defaultOn: false,
-      staleAfter: 10800, sourceName: "Open-Meteo Air Quality", archive: true
-    },
-    {
-      id: "radar", name: "Yağış radarı", sourceId: "radar", file: "radar.json",
-      group: "hava",
-      kind: "radar", icon: "radar", color: "#60a5fa", defaultOn: false,
-      staleAfter: 3600, sourceName: "RainViewer", live: true
-    },
-    {
-      id: "planes", name: "Uçaklar", sourceId: "planes", file: "planes.json",
-      group: "ulasim",
-      kind: "planes", icon: "plane", color: "#7cc4ff", defaultOn: true,
-      staleAfter: 3600, sourceName: "adsb.lol", archive: true
-    },
-    {
-      id: "satellites", name: "Uydular", sourceId: "satellites", file: "satellites.json",
-      group: "ulasim",
-      kind: "satellites", icon: "satellite", color: "#ffd166", defaultOn: true,
-      staleAfter: 21600, sourceName: "CelesTrak", live: true
+      group: "afet", kind: "quakes", icon: "quake", color: "#ff6b6b",
+      defaultOn: true, staleAfter: 3600, sourceName: "AFAD", archive: true
     },
     {
       id: "events", name: "Doğa olayları", sourceId: "eonet", file: "eonet.json",
-      group: "afet",
-      kind: "events", icon: "alert", color: "#ff9f43", defaultOn: true,
-      staleAfter: 10800, sourceName: "NASA EONET", archive: true
+      group: "afet", kind: "events", icon: "alert", color: "#ff9f43",
+      defaultOn: true, staleAfter: 10800, sourceName: "NASA EONET", archive: true
     },
     {
       id: "emsc", name: "Depremler (EMSC)", sourceId: "emsc", file: "emsc.json",
-      group: "afet",
-      kind: "quakes", icon: "quake", color: "#f0a35e", defaultOn: false,
-      staleAfter: 3600, sourceName: "EMSC", archive: true
+      group: "afet", kind: "quakes", icon: "quake", color: "#f0a35e",
+      defaultOn: false, staleAfter: 3600, sourceName: "EMSC", archive: true
+    },
+    {
+      id: "weather", name: "Hava", sourceId: "weather", file: "weather.json",
+      group: "hava", kind: "weather", icon: "weather", color: "#6ea8ff",
+      defaultOn: true, staleAfter: 10800, sourceName: "Open-Meteo", archive: true
+    },
+    {
+      id: "airquality", name: "Hava kalitesi", sourceId: "airquality", file: "airquality.json",
+      group: "hava", kind: "air", icon: "air", color: "#4ade80",
+      defaultOn: false, staleAfter: 10800, sourceName: "Open-Meteo Air Quality", archive: true
+    },
+    {
+      id: "radar", name: "Yağış radarı", sourceId: "radar", file: "radar.json",
+      group: "hava", kind: "radar", icon: "radar", color: "#60a5fa",
+      defaultOn: false, staleAfter: 3600, sourceName: "RainViewer", live: true
     },
     {
       id: "sea", name: "Deniz durumu", sourceId: "sea", file: "sea.json",
-      group: "hava",
-      kind: "sea", icon: "wave", color: "#38bdf8", defaultOn: false,
-      staleAfter: 10800, sourceName: "Open-Meteo Marine", archive: true
+      group: "hava", kind: "sea", icon: "wave", color: "#38bdf8",
+      defaultOn: false, staleAfter: 10800, sourceName: "Open-Meteo Marine", archive: true
     },
     {
       id: "flood", name: "Nehir debisi", sourceId: "flood", file: "flood.json",
-      group: "hava",
-      kind: "flood", icon: "drop", color: "#60a5fa", defaultOn: false,
-      staleAfter: 43200, sourceName: "Open-Meteo Flood", archive: true
+      group: "hava", kind: "flood", icon: "drop", color: "#60a5fa",
+      defaultOn: false, staleAfter: 43200, sourceName: "Open-Meteo Flood", archive: true
+    },
+    {
+      id: "planes", name: "Uçaklar", sourceId: "planes", file: "planes.json",
+      group: "ulasim", kind: "planes", icon: "plane", color: "#7cc4ff",
+      defaultOn: true, staleAfter: 3600, sourceName: "adsb.lol", archive: true
+    },
+    {
+      id: "satellites", name: "Uydular", sourceId: "satellites", file: "satellites.json",
+      group: "ulasim", kind: "satellites", icon: "satellite", color: "#ffd166",
+      defaultOn: true, staleAfter: 21600, sourceName: "CelesTrak", live: true
     },
     {
       id: "traffic", name: "İstanbul trafiği", sourceId: "ibb_traffic", file: "ibb_traffic.json",
-      group: "ulasim",
-      kind: "traffic", icon: "traffic", color: "#ff9f43", defaultOn: false,
-      staleAfter: 3600, sourceName: "İBB", archive: true
+      group: "ulasim", kind: "traffic", icon: "traffic", color: "#ff9f43",
+      defaultOn: false, staleAfter: 3600, sourceName: "İBB", archive: true
     },
     {
       id: "transit", name: "İstanbul raylı sistem", sourceId: "istanbul_transit", file: "istanbul_transit.json",
-      group: "ulasim",
-      kind: "transit", icon: "transit", color: "#c084fc", defaultOn: false,
-      staleAfter: 259200, sourceName: "İBB / Metro İstanbul", archive: true
+      group: "ulasim", kind: "transit", icon: "transit", color: "#c084fc",
+      defaultOn: false, staleAfter: 259200, sourceName: "İBB / Metro İstanbul", archive: true
     },
     {
       id: "izmir", name: "İzmir ulaşım", sourceId: "izmir", file: "izmir.json",
-      group: "ulasim",
-      kind: "transit", icon: "transit", color: "#a78bfa", defaultOn: false,
-      staleAfter: 172800, sourceName: "İzmir Açık Veri", archive: true
+      group: "ulasim", kind: "transit", icon: "transit", color: "#a78bfa",
+      defaultOn: false, staleAfter: 172800, sourceName: "İzmir Açık Veri", archive: true
     },
     {
       id: "poi", name: "Hastaneler (OSM)", sourceId: "osm", file: "osm.json",
-      group: "sehir",
-      kind: "poi", icon: "poi", color: "#fca5a5", defaultOn: false,
-      staleAfter: 1209600, sourceName: "OpenStreetMap", archive: true
+      group: "sehir", kind: "poi", icon: "poi", color: "#fca5a5",
+      defaultOn: false, staleAfter: 1209600, sourceName: "OpenStreetMap", archive: true
     }
   ];
 
-  // Panelde katmanları taranabilir gruplara ayırır. Sıra ekranda görünen sıradır.
+  // Katman panelinin bölümleri. Boş grup çizilmez.
   var GROUPS = [
     { id: "afet", name: "Deprem ve afet" },
     { id: "hava", name: "Hava ve deniz" },
@@ -136,14 +110,14 @@
     { id: "sehir", name: "Şehir ve acil" }
   ];
 
-  // Manifest'te görünen ama haritaya çizilmeyen kaynaklar (alt panel / sağlık).
+  // Manifest'te izlenen ama haritaya çizilmeyen kaynaklar (alt panel ve sağlık).
+  // USGS ayrı bir kaynak değildir; AFAD çöktüğünde toplayıcı içinde devreye girer.
   var SIDE_SOURCES = [
-    { id: "tcmb", name: "TCMB kurları", file: "tcmb.json", staleAfter: 93600, sourceName: "TCMB" },
-    { id: "gazete", name: "Resmî Gazete", file: "gazete.json", staleAfter: 93600, sourceName: "Resmî Gazete" },
-    { id: "usgs", name: "Deprem yedeği", file: null, staleAfter: 1800, sourceName: "USGS" }
+    { id: "tcmb", file: "tcmb.json", staleAfter: 93600, sourceName: "TCMB" },
+    { id: "gazete", file: "gazete.json", staleAfter: 43200, sourceName: "Resmî Gazete" }
   ];
 
-  // Arama için yedek il listesi (veri katmanı yüklenemezse kullanılır).
+  // Hava katmanı yüklenemezse arama yine çalışsın diye küçük yedek liste.
   var FALLBACK_PROVINCES = [
     { name: "İstanbul", lat: 41.01, lon: 28.98 },
     { name: "Ankara", lat: 39.93, lon: 32.86 },
@@ -161,14 +135,11 @@
 
   window.NIRENGI = {
     MAP_STYLES: MAP_STYLES,
+    ICONS: ICONS,
     LAYERS: LAYERS,
     GROUPS: GROUPS,
     SIDE_SOURCES: SIDE_SOURCES,
     FALLBACK_PROVINCES: FALLBACK_PROVINCES,
-    ICONS: ICONS,
-    LIVE_ADSB: LIVE_ADSB,
-    ADSB_CENTERS: ADSB_CENTERS,
-    ADSB_RADIUS_NM: ADSB_RADIUS_NM,
     MAP_CENTER: [35.0, 39.0],
     MAP_ZOOM: 5.5
   };
