@@ -233,23 +233,7 @@ Bu depoda GitHub'ın `schedule` tetikleyicisi hiç ateşlenmedi: depo oluşturul
 - Zamanlama kaydı API ile devre dışı bırakılıp yeniden etkinleştirildi (kayıt tazelendi), iş akışı yeni dosya adlarıyla yeniden tanımlandı.
 - YAML geçerli; aynı depoya eklenen 5 dakikalık bağımsız bir test iş akışı da hiç tetiklenmedi.
 
-Yani sorun cron ifadesinde değil, GitHub tarafındaki zamanlayıcı kaydında. Proje yalnızca GitHub kullanacak şekilde kurgulandığı için dış servis bağımlılığı yok: veri, zamanlayıcı onarılana kadar elle (`Actions → veri-toplama → Run workflow`) yenilenir; site veri yaşını ve son koşu anını gösterir, son iyi veriyi silmez.
-
-### Dış zamanlayıcı (etkin değil)
-
-Deneme amacıyla ücretsiz bir dış cron servisi (cron-job.org) `repository_dispatch` ile bir süre kullanıldı, ancak proje yalnızca GitHub üzerinde kalacak şekilde bu bağımlılık kaldırıldı; açılan token da iptal edildi. Zamanlayıcı GitHub Support tarafından onarılırsa `schedule` yeniden devreye girer. İleride isteğe bağlı dış tetikleme gerekirse istek şu biçimdedir (token depoda tutulmaz):
-
-```bash
-curl -X POST \
-  -H "Accept: application/vnd.github+json" \
-  -H "Authorization: Bearer <fine-grained PAT: Contents=write>" \
-  -H "X-GitHub-Api-Version: 2026-03-10" \
-  -H "Content-Type: application/json" \
-  https://api.github.com/repos/Memati8383/nirengi/dispatches \
-  -d '{"event_type":"collect"}'
-```
-
-PAT yalnızca bu depo için `Contents: Read and write` izniyle oluşturulur (GitHub bu uç noktada `contents=write` bekler); klasik token kullanılmaz. Dış tetikleme de `min_interval` kurallarına uyar, yani veri gereğinden sık çekilmez.
+Yani sorun cron ifadesinde değil, GitHub tarafındaki zamanlayıcı kaydında. Veri, zamanlayıcı çalışana kadar elle (`Actions → veri-toplama → Run workflow`) yenilenir; site veri yaşını ve son koşu anını gösterir, son iyi veriyi silmez.
 
 `.github/workflows/geo.yml` her ayın 1'inde yerleşim dizinini yeniler:
 
