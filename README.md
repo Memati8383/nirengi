@@ -231,7 +231,7 @@ Bu depoda GitHub'ın `schedule` tetikleyicisi henüz ateşlenmedi: depo oluştur
 
 - GitHub dokümanı `schedule` olayını "en iyi çaba" olarak tanımlar: yoğun saatlerde gecikebilir ve kuyruktaki işler düşebilir.
 - 2026 boyunca, özellikle 26 Ağustos 2026 kesintisinden sonra, birçok herkese açık depoda 4-10 saatlik gecikmeler ve tamamen düşen slotlar bildirildi; yeni ve düşük trafikli depolara daha düşük öncelik veriliyor.
-- Denenenler: iş akışını yeni dosya adıyla yeniden tanımlama, devre dışı bırakıp yeniden etkinleştirme, cron dakikasını değiştirme (`9,29,49 * * * *`) ve varsayılan dala push. Depoya eklenen 5 dakikalık bağımsız test iş akışı da hiç tetiklenmedi.
+- Denenenler: iş akışını yeni dosya adıyla yeniden tanımlama, devre dışı bırakıp yeniden etkinleştirme, cron dakikasını değiştirme (`9,29,49 * * * *`) ve varsayılan dala push. Tanı için bağımsız bir `zamanlama-testi` iş akışı (saatlik, `17 * * * *`) eklendi; 48 saatlik izlemede o da kontrol edilir.
 - Hesabın `Memati8383` deposunda geçmişte 139 zamanlanmış koşu var; yani hesap düzeyinde kalıcı bir yasak görünmüyor. Sorun bu deponun/yeni depo kaydının zamanlayıcı durumunda.
 
 Kayıt tazelendikten sonra 48 saat izlenir. Hâlâ 0 koşu varsa GitHub Support'a iş akışı kimliği, varsayılan dal SHA'sı, beklenen UTC slotları ve boş `event=schedule` sonucuyla başvurulur; zamanlayıcı kuyruğunu yalnızca GitHub tarafı görebilir. O zamana kadar veri, `Actions → veri-toplama → Run workflow` ile elle yenilenir; site veri yaşını ve son koşu anını gösterir, son iyi veriyi silmez.
