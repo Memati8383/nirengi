@@ -11,6 +11,7 @@ varsayılan olarak yoktur; anahtar tanımlanmadıkça listede görünmez.
 | Harita | OpenFreeMap | `https://tiles.openfreemap.org/styles/*` | OpenStreetMap verisi ODbL, OpenFreeMap ücretsiz | Anahtarsız vektör döşemeler |
 | Harita motoru | MapLibre GL JS | CDN (sabit sürüm) | BSD-3-Clause | |
 | Uydular | CelesTrak | `https://celestrak.org/NORAD/elements/gp.php?GROUP=stations&FORMAT=tle` | CelesTrak, serbest kullanım; atıf: CelesTrak | Tarayıcı TLE'yi çeker, yörünge `satellite.js` (MIT) ile hesaplanır. CelesTrak erişilemezse arşivdeki TLE kullanılır. |
+| Yağış radarı | RainViewer | `https://api.rainviewer.com/public/weather-maps.json`, `https://tilecache.rainviewer.com/v2/radar/*` | RainViewer ücretsiz API; atıf: RainViewer | Tarayıcı son 2 saatin karelerini doğrudan çeker ve animasyon oynatır; arşiv yalnızca yedek ve sağlık içindir. |
 
 ## Arşiv katmanları (GitHub Actions)
 
@@ -23,6 +24,11 @@ varsayılan olarak yoktur; anahtar tanımlanmadıkça listede görünmez.
 | Uçaklar | `https://api.adsb.lol/v2/point/{lat}/{lon}/{radius}` | ODbL 1.0; atıf: adsb.lol | 15 dk | OpenSky |
 | Uçak yedeği | `https://opensky-network.org/api/states/all` | CC BY-NC 4.0; atıf: OpenSky Network | 15 dk | Yalnızca adsb.lol boşsa |
 | Uydu TLE yedeği | `https://db.satnogs.org/api/tle/?format=json` | CC BY-SA 4.0; atıf: SatNOGS | 6 saat | Yalnızca CelesTrak boşsa |
+| EMSC depremleri | `https://www.seismicportal.eu/fdsnws/event/1/query` | EMSC açık veri; atıf: EMSC | 10 dk | Son 7 gün, M≥2.0; AFAD'ın bölgesel tamamlayıcısı |
+| Doğa olayları | `https://eonet.gsfc.nasa.gov/api/v3/events` | NASA açık veri; atıf: NASA EONET | 30 dk | Türkiye kutusu, son 30 gün; olay bazlı (yangın, fırtına, volkan) |
+| Deniz durumu | `https://marine-api.open-meteo.com/v1/marine` | CC BY 4.0; atıf: Open-Meteo Marine | 30 dk | 17 kıyı noktası, dalga ve deniz suyu; model verisidir |
+| Nehir debisi | `https://flood-api.open-meteo.com/v1/flood` | CC BY 4.0; atıf: Open-Meteo Flood | 6 saat | 12 nehir noktası, 7 günlük model debisi; resmî uyarı değildir |
+| Hastaneler | `https://overpass-api.de/api/interpreter` (Overpass) | ODbL 1.0; atıf: OpenStreetMap | 7 gün | Türkiye geneli `amenity=hospital`; sorgu ağırdır, tek sunucu denenir |
 | İstanbul trafik indeksi | `https://api.ibb.gov.tr/tkmservices/api/TrafficData/v1/TrafficIndexHistory/1/5M` | İBB açık veri lisansı; atıf: İBB | 5 dk | Son iyi dosya korunur |
 | İstanbul raylı sistem | `https://data.ibb.gov.tr/dataset/rayli-sistem-istasyon-noktalari-verisi` | İBB açık veri lisansı; atıf: İBB / Metro İstanbul | 1 gün | Son iyi dosya korunur |
 | İzmir ulaşım | `https://acikveri.bizizmir.com/` (metro, İZBAN, tramvay, vapur veri setleri) | İzmir Büyükşehir Belediyesi açık veri; atıf: İzmir Açık Veri | 6 saat | Veri seti bazında bağımsız; biri düşerse diğerleri yayınlanır |
@@ -39,8 +45,13 @@ varsayılan olarak yoktur; anahtar tanımlanmadıkça listede görünmez.
 | --- | --- | --- |
 | NASA FIRMS yangınlar | Kapalı | `MAP_KEY` zorunlu; anahtar yoksa katman gizlenir |
 | AISStream gemiler | Kapalı | API anahtarı zorunlu; anahtar yoksa katman gizlenir |
-| OSM hastaneler (Overpass) | P2, henüz veri yok | Toplu Overpass sorgusu nazik kullanım sınırına takılmaması için ertelendi |
 | İETT canlı araç konumu | Kullanılmıyor | İBB servisi 2026-12 itibarıyla anahtar/abonelik istiyor ("Policy Falsified"); anahtarsız ilke gereği canlı araç konumu alınmaz. Yerine anahtarsız raylı sistem istasyon noktaları kullanılır. |
+| NASA GIBS termal döşemeler | Kullanılmıyor | Döşemeler EPSG:4326 üretiliyor; MapLibre vektör/raster akışında Türkiye için hizalı kullanılamıyor |
+| EFFIS yangın alanları | Kullanılmıyor | GeoJSON özellikleri boş dönüyor; güvenilir alan/şiddet bilgisi yok |
+| MGM uyarıları | Kullanılmıyor | Uç nokta WAF ile "Request Rejected" döndürüyor; anahtarsız ve istikrarlı erişim yok |
+| MeteoAlarm uyarıları | Kullanılmıyor | SSL zinciri ve anahtar gereksinimi; ücretsiz istemci akışı yok |
+| AirNow hava kalitesi | Kullanılmıyor | 401, API anahtarı zorunlu |
+| GDACS olayları | Kullanılmıyor | Şu an Türkiye için eşleşen olay yok; boş katman yayınlanmaz. EONET zaten GDACS kaynaklarını içeriyor |
 
 ## Veri sözleşmesi
 
@@ -55,8 +66,8 @@ varsayılan olarak yoktur; anahtar tanımlanmadıkça listede görünmez.
 
 Haritanın sağ alt köşesinde şu atıf görünür:
 
-> © OpenStreetMap katkıcıları · OpenFreeMap · MapLibre · AFAD · USGS · adsb.lol · CelesTrak ·
-> Open-Meteo · İBB · İETT · TCMB · Resmî Gazete · İzmir Açık Veri
+> © OpenStreetMap katkıcıları · OpenFreeMap · MapLibre · AFAD · USGS · EMSC · adsb.lol · OpenSky ·
+> CelesTrak · SatNOGS · NASA EONET · RainViewer · Open-Meteo · İBB · TCMB · Resmî Gazete · İzmir Açık Veri
 
 Kaynakları yeniden yayınlarken ilgili lisansların atıf koşullarına uyun. OpenSky yedeği yalnızca
 ticari olmayan kullanım içindir; Nirengi ücretsiz ve reklamsızdır.

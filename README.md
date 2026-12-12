@@ -16,17 +16,18 @@ veri toplama işi GitHub Actions içinde ücretsiz dakikalarla döner. Aylık ma
 | 1 | P0: deprem, uçak, uydu, hava, hava kalitesi | tamam |
 | 2 | P1: İBB trafik, İstanbul raylı sistem, İzmir ulaşım, TCMB, Resmî Gazete | tamam |
 | 3 | Cila: mobil, tema, arama, popup, SOURCES.md, sınırlar | tamam |
-| 4 | P2: OSM POI, FIRMS, AIS (opsiyonel) | sırada |
+| 4 | P2 ve ek anahtarsız kaynaklar: EMSC, EONET, RainViewer, deniz/sel modeli, OSM hastaneleri | tamam |
 
 ## Mimari
 
 İki tür katman vardır:
 
-- **Canlı katmanlar** doğrudan tarayıcıdan çekilir (CORS açıksa): uçak konumları (adsb.lol),
+- **Canlı katmanlar** doğrudan tarayıcıdan çekilir (CORS açıksa): yağış radarı (RainViewer kareleri),
   uydu yörüngeleri (CelesTrak TLE + tarayıcıda satellite.js). Uçak katmanı için CORS kapalıysa
   uygulama Actions arşivine düşer ve bunu arayüzde açıkça "arşiv" olarak etiketler.
 - **Arşiv katmanları** GitHub Actions tarafından toplanır, `docs/data/*.json` olarak repoya yazılır,
-  statik site bu dosyaları okur: deprem, hava, hava kalitesi, trafik, toplu taşıma, ekonomi, resmî yayın.
+  statik site bu dosyaları okur: deprem (AFAD + EMSC), doğa olayları (NASA EONET), hava, hava kalitesi,
+  deniz durumu, nehir debisi, trafik, toplu taşıma, hastaneler, ekonomi, resmî yayın.
 
 ```
 collect.yml (cron */15) -> collector/ (Python, sıfır bağımlılık) -> docs/data/*.json -> Pages -> tarayıcı

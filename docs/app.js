@@ -23,6 +23,7 @@
     theme: "dark",
     popup: null,
     sat: { tle: [], records: [], updated: null, timer: null },
+    radar: { frames: [], index: 0, timer: null, host: null, mode: null },
     toastTimer: null,
     booted: false,
     styleReady: false
@@ -109,6 +110,8 @@
       // Stil kaynak hataları tüm uygulamayı düşürmesin; sadece uyarı bırak.
       if (ev && ev.error) {
         var message = ev.error.message || String(ev.error);
+        // İptal edilen karo/stil istekleri hata sayılmasın (katman kapatma, gezinme).
+        if (/abort/i.test(message)) return;
         state.errors.__map = message;
         console.warn("harita:", message);
       }
@@ -155,7 +158,8 @@
     var map = state.map;
     if (!map || !state.styleReady) return;
     // Çizim sırası: alttan üste.
-    var order = ["weather", "airquality", "poi", "transit", "izmir", "planes", "ais", "firms", "satellites", "traffic", "earthquakes"];
+    var order = ["radar", "weather", "airquality", "sea", "flood", "poi", "transit", "izmir",
+      "planes", "emsc", "events", "firms", "ais", "satellites", "traffic", "earthquakes"];
     order.forEach(function (id) {
       var layer = layerById(id);
       if (!layer) return;
@@ -206,6 +210,79 @@
     try { map.removeSource(id); } catch (e) {}
   }
 
+  /* ---------- yağış radarı ---------- */
+
+  function stopRadarTimer() {
+    if (state.radar.timer) {
+      clearInterval(state.radar.timer);
+      state.radar.timer = null;
+    }
+  }
+
+  function radarTileUrl(frame) {
+    var host = state.radar.host || "https://tilecache.rainviewer.com";
+    return host + frame.path + "/256/{z}/{x}/{y}/2/1_1.png";
+  }
+
+  function radarBeforeId() {
+    // Radarı zemin etiketlerinin altına koy; kendi işaretlerimiz üstte kalsın.
+    var layers = state.map.getStyle().layers || [];
+    for (var i = 0; i < layers.length; i++) {
+      if (layers[i].type === "symbol") return layers[i].id;
+    }
+    return undefined;
+  }
+
+  function startRadarTimer() {
+    var map = state.map;
+    var source = map.getSource("src-radar");
+    if (!source || typeof source.setTiles !== "function" || state.radar.frames.length < 2) return;
+    stopRadarTimer();
+    state.radar.timer = setInterval(function () {
+      var live = map.getSource("src-radar");
+      if (!live || !state.radar.frames.length) return;
+      state.radar.index = (state.radar.index + 1) % state.radar.frames.length;
+      try { live.setTiles([radarTileUrl(state.radar.frames[state.radar.index])]); } catch (e) {}
+    }, 750);
+  }
+
+  function applyRadarLayer() {
+    var map = state.map;
+    if (!map || !state.styleReady) return;
+
+    if (!state.enabled.radar || !state.radar.frames.length) {
+      stopRadarTimer();
+      removeSourceSafe("src-radar");
+      return;
+    }
+
+    // Katman zaten duruyorsa animasyonu sıfırlama; kare listesi güncellenmiş olabilir.
+    if (map.getSource("src-radar") && map.getLayer("radar-r")) {
+      if (!state.radar.timer) startRadarTimer();
+      return;
+    }
+
+    stopRadarTimer();
+    removeSourceSafe("src-radar");
+    if (state.radar.index >= state.radar.frames.length) state.radar.index = 0;
+    try {
+      map.addSource("src-radar", {
+        type: "raster",
+        tiles: [radarTileUrl(state.radar.frames[state.radar.index])],
+        tileSize: 256,
+        attribution: "RainViewer"
+      });
+      map.addLayer({
+        id: "radar-r", type: "raster", source: "src-radar",
+        paint: { "raster-opacity": 0.55, "raster-fade-duration": 0 }
+      }, radarBeforeId());
+    } catch (e) {
+      state.errors.__radar = String(e && e.message || e);
+      return;
+    }
+    startRadarTimer();
+  }
+
   function applyLayer(layer) {
     var map = state.map;
     if (!map || !state.styleReady) {
@@ -214,6 +291,11 @@
     }
     var on = !!state.enabled[layer.id];
     var data = state.data[layer.id];
+
+    if (layer.kind === "radar") {
+      applyRadarLayer();
+      return;
+    }
 
     removeSourceSafe("src-" + layer.id);
     if (!on || !data) {
@@ -308,6 +390,74 @@
           "text-allow-overlap": true
         },
         paint: { "text-color": "#08111f" }
+      }];
+    }
+
+    if (layer.kind === "events") {
+      return [{
+        id: id + "-c", type: "circle", source: src, minzoom: 3.5,
+        paint: {
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 3.5, 5, 8, 8.5],
+          "circle-color": ["match", ["get", "category"],
+            "wildfires", "#ff7a45",
+            "volcanoes", "#ff5a5a",
+            "severeStorms", "#60a5fa",
+            "floods", "#22d3ee",
+            "drought", "#d4a373",
+            "dustHaze", "#c9b458",
+            "#a3a3a3"],
+          "circle-opacity": 0.9,
+          "circle-stroke-width": 1.2,
+          "circle-stroke-color": "rgba(5,10,20,0.8)"
+        }
+      }];
+    }
+
+    if (layer.kind === "sea") {
+      return [{
+        id: id + "-c", type: "circle", source: src, minzoom: 4.2,
+        paint: {
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 4, 4, 7, 7],
+          "circle-color": ["interpolate", ["linear"], ["coalesce", ["get", "wave_height"], 0],
+            0, "#7dd3fc", 1, "#38bdf8", 2, "#0ea5e9", 4, "#1d4ed8"],
+          "circle-opacity": 0.88,
+          "circle-stroke-width": 1,
+          "circle-stroke-color": "rgba(5,10,20,0.55)"
+        }
+      }, {
+        id: id + "-t", type: "symbol", source: src, minzoom: 6.4,
+        layout: {
+          "text-field": ["concat", ["to-string", ["coalesce", ["get", "wave_height"], 0]], "m"],
+          "text-font": font,
+          "text-size": 10,
+          "text-offset": [0, 1.1],
+          "text-anchor": "top",
+          "text-allow-overlap": false
+        },
+        paint: { "text-color": "#bfe3ff", "text-halo-color": "rgba(5,10,20,0.9)", "text-halo-width": 1 }
+      }];
+    }
+
+    if (layer.kind === "flood") {
+      return [{
+        id: id + "-c", type: "circle", source: src, minzoom: 4.2,
+        paint: {
+          "circle-radius": 5,
+          "circle-color": "#60a5fa",
+          "circle-opacity": 0.85,
+          "circle-stroke-width": 1,
+          "circle-stroke-color": "rgba(96,165,250,0.35)"
+        }
+      }, {
+        id: id + "-t", type: "symbol", source: src, minzoom: 6.4,
+        layout: {
+          "text-field": ["to-string", ["round", ["coalesce", ["get", "discharge"], 0]]],
+          "text-font": font,
+          "text-size": 9.5,
+          "text-offset": [0, 1.1],
+          "text-anchor": "top"
+        },
+        paint: { "text-color": "#c7e2ff", "text-halo-color": "rgba(5,10,20,0.9)", "text-halo-width": 1 }
       }];
     }
 
@@ -545,8 +695,26 @@
       row("Güncelleme", U.fmtTime(p.updated_at));
     } else if (layer.kind === "poi") {
       row("Ad", U.escapeHtml(p.name || "—"));
-      row("Tür", U.escapeHtml(p.category || "—"));
+      row("Tür", U.escapeHtml(p.category || p.kind || "—"));
       row("Güncelleme", U.fmtTime(p.updated_at));
+    } else if (layer.kind === "events") {
+      row("Olay", U.escapeHtml(p.title || p.label || "—"));
+      row("Tür", U.escapeHtml(p.category_label || p.category || "—"));
+      if (p.magnitude != null) {
+        row("Büyüklük", fmtNum(p.magnitude, 0) + " " + U.escapeHtml(p.magnitude_unit || ""));
+      }
+      row("Kayıt tarihi", U.fmtTime(p.time));
+    } else if (layer.kind === "sea") {
+      row("Dalga", fmtNum(p.wave_height, 1) + " m");
+      row("Periyot", fmtNum(p.wave_period, 1) + " s");
+      row("Yön", fmtNum(p.wave_direction, 0) + "°");
+      row("Deniz suyu", fmtNum(p.sea_temp, 1) + " °C");
+      row("Ölçüm", U.fmtTime(p.time || p.updated_at));
+    } else if (layer.kind === "flood") {
+      row("Debi (bugün)", fmtNum(p.discharge, 0) + " m³/s");
+      row("7 günlük tepe", fmtNum(p.peak, 0) + " m³/s");
+      row("Tepe tarihi", fmtDate(p.peak_date));
+      row("Not", "Model tahmini; resmî uyarı değildir");
     } else if (layer.kind === "fire") {
       row("Parlaklık", fmtNum(p.brightness, 1));
       row("Güven", U.escapeHtml(p.confidence || "—"));
@@ -678,6 +846,7 @@
   function countOf(layer, json) {
     if (!json) return 0;
     if (layer.id === "traffic") return (json.history || []).length || (json.features ? json.features.length : 0);
+    if (layer.id === "radar") return (json.frames || []).length;
     if (json.features) return json.features.length;
     if (layer.id === "satellites" && json.satellites) return json.satellites.length;
     if (layer.id === "tcmb" && json.rates) return Object.keys(json.rates).length;
@@ -698,9 +867,62 @@
     if (layer.kind === "satellites") {
       loadSatellites(json);
     }
+    if (layer.id === "radar") {
+      loadRadarLive(json);
+    }
     if (layer.id === "earthquakes" && !state.enabled.earthquakes) {
       // Varsayılan açık; kullanıcı kapattıysa dokunma.
     }
+  }
+
+  function loadRadarLive(archive) {
+    var radar = state.radar;
+    radar.host = (archive && archive.host) || radar.host;
+    var frames = (archive && archive.frames) || [];
+    if (frames.length) {
+      radar.frames = frames;
+      radar.mode = "arşiv";
+      state.layerMeta.radar = {
+        loadedAt: Date.now(), count: frames.length, mode: "arşiv",
+        lastSuccess: (state.layerMeta.radar || {}).lastSuccess
+      };
+      requestRender();
+      renderLayerPanel();
+    }
+
+    // Arşiv 15 dakikaya kadar eski olabilir; tarayıcı canlıyı doğrudan dener.
+    var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var timer = controller ? setTimeout(function () { controller.abort(); }, 6000) : null;
+    fetch("https://api.rainviewer.com/public/weather-maps.json",
+      { cache: "no-store", signal: controller ? controller.signal : undefined })
+      .then(function (r) {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
+      })
+      .then(function (json) {
+        var past = json && json.radar && json.radar.past;
+        if (!Array.isArray(past) || !past.length) throw new Error("radar karesi yok");
+        var list = [];
+        past.slice(-13).forEach(function (f) {
+          if (f && f.path && isFinite(f.time)) list.push({ time: f.time, path: f.path });
+        });
+        if (!list.length) throw new Error("geçerli kare yok");
+        if (timer) clearTimeout(timer);
+        radar.frames = list;
+        radar.host = json.host || radar.host;
+        radar.mode = "canlı";
+        radar.index = 0;
+        state.layerMeta.radar = {
+          loadedAt: Date.now(), count: list.length, mode: "canlı",
+          lastSuccess: new Date().toISOString()
+        };
+        if (state.enabled.radar) requestRender();
+        renderLayerPanel();
+      })
+      .catch(function (err) {
+        if (timer) clearTimeout(timer);
+        console.warn("RainViewer canlı alınamadı, arşiv kalıyor:", err.message);
+      });
   }
 
   /* ---------- uydu katmanı ---------- */
