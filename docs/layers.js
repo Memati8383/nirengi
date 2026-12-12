@@ -62,7 +62,7 @@
     {
       id: "radar", name: "Yağış radarı", sourceId: "radar", file: "radar.json",
       kind: "radar", icon: "radar", color: "#60a5fa", defaultOn: false,
-      staleAfter: 900, sourceName: "RainViewer", live: true
+      staleAfter: 3600, sourceName: "RainViewer", live: true
     },
     {
       id: "planes", name: "Uçaklar", sourceId: "planes", file: "planes.json",

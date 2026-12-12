@@ -154,7 +154,7 @@ SOURCE_SPECS: list[dict] = [
         "layer": "radar",
         "collector": radar.collect,
         "min_interval": 300,
-        "stale_after": 900,
+        "stale_after": 3600,
         "url": "https://www.rainviewer.com/api.html",
         "license": "RainViewer, ücretsiz API",
     },
@@ -205,7 +205,7 @@ SOURCE_SPECS: list[dict] = [
     },
     {
         "id": "osm",
-        "name": "Hastane ve itfaiye (OSM)",
+        "name": "Hastaneler (OSM)",
         "file": "osm.json",
         "layer": "poi",
         "collector": osm.collect,

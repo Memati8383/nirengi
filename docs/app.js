@@ -270,6 +270,8 @@
         type: "raster",
         tiles: [radarTileUrl(state.radar.frames[state.radar.index])],
         tileSize: 256,
+        // RainViewer döşemeleri en fazla z7 üretir; üstünde MapLibre son kareyi büyütür.
+        maxzoom: 7,
         attribution: "RainViewer"
       });
       map.addLayer({
@@ -796,6 +798,9 @@
           }
           return;
         }
+        // Kapalı katmanın dosyası ilk açılışta indirilmez; panel sayısı manifestten gelir.
+        // Böylece açılış yalnızca açık katmanları yükler (OSM 1 MB, İzmir, trafik vb. hariç).
+        if (!state.enabled[layer.id]) return;
         if (state.sourceStamp[layer.sourceId] !== src.last_success || !state.data[layer.id]) {
           state.sourceStamp[layer.sourceId] = src.last_success;
           pending.push(loadLayer(layer, src));
@@ -889,6 +894,9 @@
       requestRender();
       renderLayerPanel();
     }
+
+    // Radar kapalıyken canlı uç noktayı yorma; katman açıldığında tazelenir.
+    if (!state.enabled.radar) return;
 
     // Arşiv 15 dakikaya kadar eski olabilir; tarayıcı canlıyı doğrudan dener.
     var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
@@ -1061,7 +1069,10 @@
       var data = state.data[layer.id];
       // Anahtar gerektiren katmanlar veri yoksa listede hiç görünmez.
       if (layer.keyGated && !data) return;
-      var count = data ? (meta.count != null ? meta.count : countOf(layer, data)) : 0;
+      // Kapalı katmanın verisi indirilmemiş olabilir; sayı manifestten okunur.
+      var count = data
+        ? (meta.count != null ? meta.count : countOf(layer, data))
+        : (src && src.active ? (Number(src.count) || 0) : 0);
       var active = !!(src && src.active);
       var hasData = !!data;
       var enabled = !!state.enabled[layer.id];
@@ -1151,17 +1162,45 @@
 
   function bindHealthModal() {
     var modal = el("health-modal");
+    var lastFocus = null;
+
+    function focusables() {
+      return Array.prototype.slice.call(
+        modal.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')
+      ).filter(function (node) { return !node.disabled && node.offsetParent !== null; });
+    }
+
     function open() {
+      lastFocus = document.activeElement;
       updateHealth();
       modal.hidden = false;
       var close = el("health-close");
       if (close) close.focus();
     }
-    function close() { modal.hidden = true; }
+
+    function close() {
+      modal.hidden = true;
+      if (lastFocus && typeof lastFocus.focus === "function") lastFocus.focus();
+    }
+
     el("health-open").addEventListener("click", open);
     el("status-btn").addEventListener("click", open);
     el("health-close").addEventListener("click", close);
     modal.addEventListener("click", function (e) { if (e.target === modal) close(); });
+    modal.addEventListener("keydown", function (e) {
+      if (e.key !== "Tab") return;
+      var items = focusables();
+      if (!items.length) return;
+      var first = items[0];
+      var last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    });
     document.addEventListener("keydown", function (e) {
       if (e.key === "Escape" && !modal.hidden) close();
     });
@@ -1170,21 +1209,43 @@
   /* ---------- alt panel ---------- */
 
   function bindTabs() {
-    var tabs = document.querySelectorAll(".tab");
+    var tabs = Array.prototype.slice.call(document.querySelectorAll(".tab"));
+
+    function activate(tab, focus) {
+      tabs.forEach(function (t) {
+        var on = t === tab;
+        t.classList.toggle("is-active", on);
+        t.setAttribute("aria-selected", on ? "true" : "false");
+        t.tabIndex = on ? 0 : -1;
+      });
+      document.querySelectorAll(".tab-pane").forEach(function (pane) {
+        var on = pane.id === "tab-" + tab.getAttribute("data-tab");
+        pane.classList.toggle("is-active", on);
+        pane.hidden = !on;
+      });
+      if (focus) tab.focus();
+    }
+
     tabs.forEach(function (tab) {
       tab.addEventListener("click", function () {
-        tabs.forEach(function (t) {
-          t.classList.toggle("is-active", t === tab);
-          t.setAttribute("aria-selected", t === tab ? "true" : "false");
-        });
-        document.querySelectorAll(".tab-pane").forEach(function (pane) {
-          var on = pane.id === "tab-" + tab.getAttribute("data-tab");
-          pane.classList.toggle("is-active", on);
-          pane.hidden = !on;
-        });
+        activate(tab, false);
+        if (window.innerWidth <= 860) el("bottom-panel").classList.add("is-open");
+      });
+      tab.addEventListener("keydown", function (e) {
+        var index = tabs.indexOf(tab);
+        var next = -1;
+        if (e.key === "ArrowRight") next = (index + 1) % tabs.length;
+        else if (e.key === "ArrowLeft") next = (index - 1 + tabs.length) % tabs.length;
+        else if (e.key === "Home") next = 0;
+        else if (e.key === "End") next = tabs.length - 1;
+        if (next < 0) return;
+        e.preventDefault();
+        activate(tabs[next], true);
         if (window.innerWidth <= 860) el("bottom-panel").classList.add("is-open");
       });
     });
+
+    activate(document.querySelector(".tab.is-active") || tabs[0], false);
 
     el("sheet-toggle").addEventListener("click", function () {
       el("bottom-panel").classList.toggle("is-open");

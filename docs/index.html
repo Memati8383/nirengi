@@ -11,8 +11,13 @@
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://memati8383.github.io/nirengi/">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://unpkg.com">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net">
+  <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin>
+  <link rel="preconnect" href="https://api.rainviewer.com" crossorigin>
+  <link rel="preconnect" href="https://tilecache.rainviewer.com">
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
   <a class="skip-link" href="#layer-list">Katman listesine geç</a>
@@ -55,7 +60,7 @@
       <h2>Katmanlar</h2>
       <button id="layers-close" class="icon-btn close" type="button" aria-label="Paneli kapat">×</button>
     </div>
-    <div id="layer-list" class="layer-list"></div>
+    <div id="layer-list" class="layer-list" tabindex="-1"></div>
     <div class="panel-foot">
       <button id="health-open" class="link-btn" type="button">Veri sağlığı paneli</button>
       <span id="manifest-age" class="muted"></span>
@@ -64,20 +69,22 @@
 
   <section id="bottom-panel" aria-label="Veri panelleri">
     <div class="sheet-handle" aria-hidden="true"></div>
-    <div class="tabs" role="tablist">
-      <button class="tab is-active" role="tab" aria-selected="true" data-tab="quakes" type="button">Depremler</button>
-      <button class="tab" role="tab" aria-selected="false" data-tab="economy" type="button">Ekonomi</button>
-      <button class="tab" role="tab" aria-selected="false" data-tab="gazette" type="button">Resmî Gazete</button>
+    <div class="tabs">
+      <div class="tablist" role="tablist" aria-label="Veri panelleri">
+        <button class="tab is-active" id="tab-btn-quakes" role="tab" aria-selected="true" aria-controls="tab-quakes" data-tab="quakes" type="button">Depremler</button>
+        <button class="tab" id="tab-btn-economy" role="tab" aria-selected="false" aria-controls="tab-economy" data-tab="economy" type="button">Ekonomi</button>
+        <button class="tab" id="tab-btn-gazette" role="tab" aria-selected="false" aria-controls="tab-gazette" data-tab="gazette" type="button">Resmî Gazete</button>
+      </div>
       <button class="sheet-toggle" id="sheet-toggle" type="button" aria-label="Paneli aç/kapat">▲</button>
     </div>
     <div class="tab-body">
-      <div id="tab-quakes" class="tab-pane is-active" role="tabpanel">
+      <div id="tab-quakes" class="tab-pane is-active" role="tabpanel" aria-labelledby="tab-btn-quakes">
         <p class="empty">Veri yükleniyor…</p>
       </div>
-      <div id="tab-economy" class="tab-pane" role="tabpanel" hidden>
+      <div id="tab-economy" class="tab-pane" role="tabpanel" aria-labelledby="tab-btn-economy" hidden>
         <p class="empty">Veri yükleniyor…</p>
       </div>
-      <div id="tab-gazette" class="tab-pane" role="tabpanel" hidden>
+      <div id="tab-gazette" class="tab-pane" role="tabpanel" aria-labelledby="tab-btn-gazette" hidden>
         <p class="empty">Veri yükleniyor…</p>
       </div>
     </div>
@@ -103,8 +110,8 @@
 
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/satellite.js@5.0.0/dist/satellite.min.js"></script>
-  <script src="layers.js?v=5"></script>
-  <script src="health.js?v=5"></script>
-  <script src="app.js?v=5"></script>
+  <script src="layers.js?v=7"></script>
+  <script src="health.js?v=7"></script>
+  <script src="app.js?v=7"></script>
 </body>
 </html>
