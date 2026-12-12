@@ -4,6 +4,8 @@ Türkiye'nin açık verisini tek haritada toplayan, sunucusuz ve tamamen ücrets
 
 [Canlı site](https://memati8383.github.io/nirengi/) · [Kaynaklar ve lisanslar](SOURCES.md) · [Sınırlar](#sınırlar)
 
+![Nirengi tanıtımı: Türkiye haritası üzerinde deprem, uçak ve hava noktaları; altında 19 katman, 18 kaynak, 81 il, 973 ilçe ve 51.516 arama kaydı sayaçları](docs/demo.gif)
+
 ![Nirengi arayüzü: solda katman paneli, haritada deprem ve uçak noktaları, altta deprem listesi](docs/preview.png)
 
 Nirengi; depremleri, hava ve deniz durumunu, uçakları, uyduları, İstanbul trafiğini, şehir içi ulaşımı, acil noktaları, il/ilçe/mahalle dizinini ve resmî yayınları tek arayüzde birleştirir. Veri GitHub Actions içinde toplanır, `docs/data/` altına JSON olarak commit edilir ve GitHub Pages üzerinden statik olarak sunulur. Çalışan bir sunucu, veritabanı, alan adı veya API anahtarı yoktur.
