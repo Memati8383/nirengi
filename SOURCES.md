@@ -65,8 +65,8 @@ USGS verisi ABD hükümeti çalışması olarak public domain'dir. OpenSky anoni
 
 | Bileşen | Sürüm | Lisans | Not |
 | --- | --- | --- | --- |
-| MapLibre GL JS | 4.7.1 | BSD-3-Clause | `docs/vendor/` içinde yerel |
-| satellite.js | 5.0.0 | MIT | `docs/vendor/` içinde yerel |
+| MapLibre GL JS | 5.24.1 | BSD-3-Clause | `docs/vendor/` içinde yerel; SHA256/SHA384 ve SRI kaydı |
+| satellite.js | 5.0.0 | MIT | `docs/vendor/` içinde yerel; SHA256/SHA384 |
 | OpenFreeMap — `dark` / `positron` | güncel | Stil: açık; veri: OSM ODbL | Anahtarsız vektör döşemeler |
 | OpenStreetMap verisi | — | ODbL 1.0 | Harita zemini, hastane/acil/ulaşım noktaları ve yerleşim temsil noktaları |
 | TurkiyeAPI v2 | — | MIT | İl, ilçe, mahalle ve köy adları/nüfusları |
@@ -89,6 +89,7 @@ Her popup, ilgili kaynağın adını ve mümkünse kaynak bağlantısını taş�
 
 - Tüm isteklerde tanımlı bir `User-Agent` ve iletişim bilgisi bulunur.
 - Varsayılan zaman aşımı 10 saniye; başarısız istekte üç deneme ve üstel geri çekilme uygulanır.
+- Yalnızca HTTPS kullanılır; özel, loopback ve link-local adreslere yönlendirme reddedilir. Yanıt gövdesi ve açılmış gzip/deflate çıktısı 32 MB ile sınırlıdır; bu, bozuk veya ele geçirilmiş bir yanıtın runner'ı tüketmesini engeller.
 - `400/401/403/404/429/503` yanıtları kalıcı ret veya kota sayılır ve **yeniden denenmez**; CelesTrak gibi servisler limit aşan IP'yi firewall'a aldığı için bu kural korunur.
 - Her kaynağın `min_interval` değeri vardır; aynı uç nokta gereğinden sık çağrılmaz.
 - Toplu ve ağır sorgular (OSM Overpass, uçak taraması) seyrek çalışır; aynı gruptaki Overpass sorguları paralel değil sırayla gönderilir.

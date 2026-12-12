@@ -17,6 +17,22 @@
       .replace(/'/g, "&#39;");
   }
 
+  // Yalnızca http(s) bağlantılarına izin verir. javascript:, data: ve
+  // bilinmeyen şemalar boş döner. CSP zaten script-src 'self' ile
+  // javascript: URL'lerini bloklar; bu ikinci savunma katmanıdır.
+  function safeUrl(value) {
+    var text = String(value == null ? "" : value).trim();
+    if (!/^https?:\/\//i.test(text)) return "";
+    try {
+      var parsed = new URL(text);
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return "";
+      if (!parsed.hostname || parsed.username || parsed.password) return "";
+      return parsed.href;
+    } catch (e) {
+      return "";
+    }
+  }
+
   function toTime(iso) {
     var t = Date.parse(iso);
     return isFinite(t) ? t : null;
@@ -98,9 +114,10 @@
     if (entry.note) {
       detail += '<div class="health-detail">' + escapeHtml(entry.note) + "</div>";
     }
-    if (entry.url) {
-      detail += '<div class="health-detail"><a href="' + escapeHtml(entry.url) +
-        '" target="_blank" rel="noopener">' + escapeHtml(entry.url) + "</a></div>";
+    var href = safeUrl(entry.url);
+    if (href) {
+      detail += '<div class="health-detail"><a href="' + escapeHtml(href) +
+        '" target="_blank" rel="noopener noreferrer">' + escapeHtml(href) + "</a></div>";
     }
     return '<div class="health-row ' + rowClass + '">' +
       '<span class="health-dot" aria-hidden="true"></span>' +
@@ -168,6 +185,7 @@
 
   window.NIRENGI_UTIL = {
     escapeHtml: escapeHtml,
+    safeUrl: safeUrl,
     fmtAge: fmtAge,
     fmtTime: fmtTime,
     fmtClock: fmtClock,

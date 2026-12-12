@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <!-- GitHub Pages yanıt başlığı gönderemediği için CSP meta ile verilir.
        frame-ancestors, report-uri ve sandbox meta etiketinde çalışmaz. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://tilecache.rainviewer.com; font-src 'self' https://tiles.openfreemap.org; connect-src 'self' https://tiles.openfreemap.org https://api.rainviewer.com https://tilecache.rainviewer.com https://celestrak.org; worker-src 'self' blob:; child-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
@@ -83,8 +84,9 @@
   <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin>
   <link rel="preconnect" href="https://api.rainviewer.com" crossorigin>
   <link rel="preconnect" href="https://tilecache.rainviewer.com">
-  <link rel="stylesheet" href="vendor/maplibre-gl.css?v=4.7.1">
-  <link rel="stylesheet" href="style.css?v=29">
+  <link rel="stylesheet" href="vendor/maplibre-gl.css?v=5.24.1"
+        integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK">
+  <link rel="stylesheet" href="style.css?v=30">
 </head>
 <body>
   <a class="skip-link" href="#layer-list">Katman listesine geç</a>
@@ -169,7 +171,7 @@
   <div id="map-attribution">
     <span class="attr-full">© OpenStreetMap katkıcıları · OpenFreeMap · MapLibre · AFAD · USGS · EMSC · adsb.lol · OpenSky · CelesTrak · SatNOGS · NASA EONET · RainViewer · Open-Meteo · İBB / Metro İstanbul · TCMB · Resmî Gazete · İzmir Açık Veri · TurkiyeAPI · TÜİK · topografya/veri · AEKHer</span>
     <span class="attr-compact">© OpenStreetMap katkıcıları · OpenFreeMap</span>
-    <a href="https://github.com/Memati8383/nirengi/blob/main/SOURCES.md" target="_blank" rel="noopener" title="Kaynaklar ve lisanslar">Kaynaklar</a>
+    <a href="https://github.com/Memati8383/nirengi/blob/main/SOURCES.md" target="_blank" rel="noopener noreferrer" title="Kaynaklar ve lisanslar">Kaynaklar</a>
   </div>
 
   <div id="health-modal" class="modal" hidden>
@@ -189,11 +191,13 @@
     <p class="noscript">Nirengi haritası JavaScript ile çalışır. Tarayıcınızda JavaScript'i açın.</p>
   </noscript>
 
-  <script src="vendor/maplibre-gl.js?v=4.7.1"></script>
-  <script src="vendor/satellite.min.js?v=5.0.0"></script>
-  <script src="layers.js?v=29"></script>
-  <script src="health.js?v=29"></script>
-  <script src="settlements.js?v=29"></script>
-  <script src="app.js?v=29"></script>
+  <script src="vendor/maplibre-gl.js?v=5.24.1"
+          integrity="sha384-nXMl9YiLoSG5KBPTFgvxVuIqQQcqIvo0bFrvoEaGJC6r7IibIzF1S36Zbf/sKBtL"></script>
+  <script src="vendor/satellite.min.js?v=5.0.0"
+          integrity="sha384-e6V1JVpc+kVNTxT0gEOla7yL4c92Romsw7itPoipfzHbEjzUwPhTv6oeVDMHHzqT"></script>
+  <script src="layers.js?v=30"></script>
+  <script src="health.js?v=30"></script>
+  <script src="settlements.js?v=30"></script>
+  <script src="app.js?v=30"></script>
 </body>
 </html>

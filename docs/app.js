@@ -1566,8 +1566,9 @@
       }
     }
 
-    var link = p.url
-      ? '<a href="' + U.escapeHtml(p.url) + '" target="_blank" rel="noopener">kaynağa git</a>'
+    var linkUrl = p.url ? U.safeUrl(p.url) : "";
+    var link = linkUrl
+      ? '<a href="' + U.escapeHtml(linkUrl) + '" target="_blank" rel="noopener noreferrer">kaynağa git</a>'
       : "<span></span>";
 
     var title = (layer.kind === "admin" || layer.kind === "facility") && p.name
@@ -1835,8 +1836,10 @@
     data.sections.slice(0, 6).forEach(function (section) {
       html += '<div class="gazette-section"><h3>' + U.escapeHtml(section.title) + "</h3>";
       (section.items || []).slice(0, 10).forEach(function (item) {
-        html += '<a class="gazette-item" href="' + U.escapeHtml(item.url) +
-          '" target="_blank" rel="noopener">' + U.escapeHtml(item.title) + "</a>";
+        var href = U.safeUrl(item.url);
+        if (!href) return;
+        html += '<a class="gazette-item" href="' + U.escapeHtml(href) +
+          '" target="_blank" rel="noopener noreferrer">' + U.escapeHtml(item.title) + "</a>";
       });
       html += "</div>";
     });

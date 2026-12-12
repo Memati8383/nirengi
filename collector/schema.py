@@ -5,6 +5,7 @@ import json
 import math
 import os
 import tempfile
+import urllib.parse
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -66,6 +67,28 @@ def count_features(payload) -> int:
         if isinstance(payload.get("satellites"), list):
             return len(payload["satellites"])
     return 0
+
+
+def safe_url(value, base: str | None = None) -> str:
+    """Yalnızca http(s) bağlantısı döndürür; diğer şemalar boş döner.
+
+    Kaynaktan gelen bağlantılar doğrudan `href` olarak yayınlanmadan önce
+    buradan geçer. `javascript:`, `data:` ve kimlik bilgisi taşıyan URL'ler
+    reddedilir; göreli bağlantılar verilen `base` ile mutlaklaştırılır.
+    """
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    try:
+        absolute = urllib.parse.urljoin(base, text) if base else text
+        parsed = urllib.parse.urlsplit(absolute)
+    except ValueError:
+        return ""
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        return ""
+    if parsed.username or parsed.password:
+        return ""
+    return absolute
 
 
 def read_json(path: Path, default=None):

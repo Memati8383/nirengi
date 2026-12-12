@@ -198,6 +198,8 @@ Küçük doğrulamalar:
 ```bash
 python -m json.tool docs/data/manifest.json > /dev/null
 python -m unittest discover -s tests -v
+node --test tests/test_frontend.js
+python scripts/check_vendor.py
 node --check docs/app.js
 node --check docs/layers.js
 node --check docs/health.js
@@ -239,49 +241,64 @@ PAT yalnızca bu depo için `Actions: write` izniyle oluşturulmalı; klasik tok
 - Değişiklik varsa `chore(data): yerleşim dizini güncellemesi [skip ci]` mesajıyla commit eder.
 - Aynı `nirengi-collect` kuyruğunu kullanır ve secret gerektirmez.
 
+`.github/workflows/security.yml` her ayın 1'inde ve elle çalışır: Python ve ön yüz testlerini koşar, vendor dosyalarının SHA256/SHA384 değerlerini `versions.json` ve `index.html` SRI kayıtlarıyla karşılaştırır, OSV'den bilinen zafiyetleri ve npm kanal sürümünü sorgular. Yalnızca `contents: read` izni kullanır; bir hash uyuşmazlığı veya bilinen zafiyet varsa iş akışı başarısız olur.
+
 ## Depo yapısı
 
 ```text
 collector/               veri toplayıcı (stdlib)
   main.py                kaynak kayıtları, min_interval, manifest
   schema.py              GeoJSON, ISO zaman, atomik yazma
-  http.py                UA, retry, gzip, zaman aşımı
+  http.py                UA, retry, gzip, zaman aşımı, boyut ve yönlendirme sınırı
   sources/               kaynak başına bir modül
 docs/                    GitHub Pages kökü (statik site)
-  index.html             sayfa iskeleti
+  index.html             sayfa iskeleti, CSP ve SRI
   style.css              tasarım token'ları ve yerleşim
   layers.js              katman kataloğu, gruplar, ikonlar
   settlements.js         yerleşim dizini, arama ve il bazlı birim yükleme
-  health.js              sağlık paneli ve biçim yardımcıları
+  health.js              sağlık paneli, kaçış ve URL doğrulama yardımcıları
   app.js                 harita, veri, radar, uydular, paneller
   robots.txt             arama motoru kuralları
   sitemap.xml            tek sayfalık site haritası
   preview.png            README görseli
   data/                  üretilen JSON veriler ve manifest
   data/settlements/      il, ilçe, mahalle/köy dizini ve arama
-  vendor/                MapLibre ve satellite.js (yerel)
+  vendor/                MapLibre ve satellite.js (yerel, SRI ve hash kaydı)
 scripts/
   build_settlements.py   yerleşim dizini üreticisi
-.github/workflows/       veri toplama, yerleşim ve yayınlama
+  check_vendor.py        vendor hash, SRI, OSV ve npm sürüm denetimi
+tests/                   toplayıcı, HTTP, kaynak ve ön yüz testleri
+.github/workflows/       veri toplama, yerleşim, güvenlik denetimi
 ```
 
 ## Tasarım
 
 Arayüz tek bir vurgu rengi, sakin yüzeyler ve sıkı bir tipografi ölçeği kullanır. Tüm boşluklar 4 px tabanlı token'lardan, yazı boyutları tek bir ölçekten gelir. Paneller yarı saydamdır; harita arkadan hafifçe görünür. Harita "Operate" yüzeyi olarak ele alınır: kontroller kısa, durum bilgisi her zaman görünür, süsleme yerine okunabilirlik önce gelir.
 
-Mobilde katman paneli soldan açılan bir çekmeceye, alt panel sürüklenebilir bir alt sayfaya dönüşür. `prefers-reduced-motion`, `prefers-contrast: more`, `prefers-reduced-transparency` ve Windows yüksek karşıtlık (`forced-colors`) tercihleri desteklenir; odak halkaları, `aria-expanded`, sekme ok tuşları ve modal odak tuzağı korunur. Sekme gizlenince radar ve uydu zamanlayıcıları durur, geri dönüldüğünde tazelenir.
+Mobilde katman paneli soldan açılan bir çekmeceye, alt panel sürüklenebilir bir alt sayfaya dönüşür. `prefers-reduced-motion`, `prefers-contrast: more`, `prefers-reduced-transparency` ve Windows yüksek karşıtlık (`forced-colors`) tercihleri desteklenir; odak halkaları, `aria-expanded`, sekme ok tuşları ve modal odak tuzağı korunur. Sekme gizlenince radar ve uydu zamanlayıcıları durur, geri dönüldüğünde tazelenir. Sayfa ayrıca schema.org `WebSite` ve `Dataset` JSON-LD, `robots.txt` ve `sitemap.xml` taşır.
 
-GitHub Pages yanıt başlığı gönderemediği için güvenlik politikası `index.html` içindeki CSP meta etiketiyle verilir; `frame-ancestors`, `report-uri` ve `sandbox` meta ile çalışmadığından kullanılmaz. Sayfa ayrıca schema.org `WebSite` ve `Dataset` JSON-LD, `robots.txt` ve `sitemap.xml` taşır.
+## Güvenlik
+
+Site statiktir: oturum, form, veritabanı, yazma uç noktası ve gizli anahtar yoktur. Buna rağmen savunma katmanları açıkça tanımlıdır:
+
+- **CSP** `index.html` içinde meta etiketiyle verilir: `default-src 'self'`, `script-src 'self'`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`. `connect-src` ve `img-src` yalnızca gerçekten kullanılan dört host'a açıktır. `style-src 'unsafe-inline'` MapLibre'nin çalışma zamanında ürettiği stil özellikleri için gereklidir. `frame-ancestors`, `report-uri` ve `sandbox` meta etiketinde çalışmadığı için kullanılmaz.
+- **Referrer** politikası `strict-origin-when-cross-origin` olarak meta etiketiyle sınırlanır.
+- **Kaçış ve bağlantı doğrulama:** tüm dinamik metinler `escapeHtml` ile basılır. Veriden gelen her `href` önce `safeUrl` ile yalnızca `http(s)` şemasına indirgenir; `javascript:`, `data:`, göreli ve kimlik bilgisi taşıyan URL'ler boş döner. Aynı kural toplayıcıda `schema.safe_url` ile uygulanır.
+- **Vendor bütünlüğü:** `docs/vendor/versions.json` her dosyanın SHA256 ve SHA384 değerini, `index.html` ise `integrity` (SRI) niteliğini taşır. `scripts/check_vendor.py` hash'leri, SRI kayıtlarını, OSV zafiyetlerini ve npm kanal sürümünü denetler; aylık `guvenlik-denetimi` iş akışı bunu ve testleri çalıştırır.
+- **CI/CD:** Action'lar tam commit SHA'sına sabitlenmiştir, izinler `contents: write` (toplama) veya `contents: read` (denetim) ile sınırlıdır, `pull_request`/`pull_request_target` tetikleyicisi ve depoda secret yoktur. GitHub secret scanning ve push protection açıktır; Dependabot alerts ve güvenlik güncellemeleri açılır.
+- **Toplayıcı:** yalnızca HTTPS hedeflerine istek atar; özel, loopback ve link-local adreslere yönlendirme reddedilir; yanıt gövdesi 32 MB, açılmış gzip/deflate çıktısı da aynı sınırla okunur; TCMB XML'inde DTD/entity kabul edilmez. Yazma atomiktir.
+
+**Kabul edilen platform riski:** GitHub Pages yanıt başlığı gönderemediği için `frame-ancestors`/`X-Frame-Options`, `X-Content-Type-Options` ve `Permissions-Policy` eklenemez. Site bir iframe içine alınabilir (clickjacking). Sitede oturum, form veya durum değiştiren işlem olmadığı için etki, kullanıcıyı bir harita veya gazete bağlantısına tıklatmaktan ibarettir. Ücretsiz bir proxy katmanı bu başlıkları ekleyebilir, ancak "sunucusuz ve alan adı yok" ilkesini bozduğu için tercih edilmemiştir. Ayrıntı ve bildirim yolu `SECURITY.md` içindedir.
 
 ## Sınırlar
 
 Nirengi bir gözetim aracı değildir. Bilinçli olarak şunları **yapmaz**:
 
-- Kişi, plaka veya sahip takibi yapmaz; uçak verisi yalnızca çağrı adı, tescil ve tip gibi açık alanları taşır.
+- Kişi, plaka veya sahip takibi yapmaz; uçak verisi yalnızca çağrı adı, tescil ve tip gibi açık alanları taşır. Yayınlanan `planes.json` yalnızca son anlık görüntüdür; uçak konum geçmişi ayrı bir dosyada tutulmaz ve zaman serisi oluşturulmaz. Askeri uçaklar için ayrı bir filtre yoktur; kaynak kamuya açık ADS-B yayınıdır.
 - Telsiz dinlemez, CCTV kamerası veya görüntü yayını göstermez.
 - Askeri bölge, birlik veya harekât verisi toplamaz. OSM katmanları yalnızca hastane, itfaiye, polis, ambulans, havalimanı, tren istasyonu, otogar ve iskele sorgular; `military=*` etiketli nesneler filtrelenir. Sorgular Türkiye'nin OSM idari sınırına (`ISO3166-1=TR`) kısıtlanır, böylece sınır komşularının tesisleri katmana girmez.
 - Site kazımaz (scraping); yalnızca açık API'leri ve kamuya açık dosyaları kullanır.
-- Kişisel veri toplamaz, çerez kullanmaz, analitik çalıştırmaz. Tema ve katman tercihleri yalnızca tarayıcıda saklanır.
+- Kişisel veri toplamaz, çerez kullanmaz, analitik çalıştırmaz. Tema ve katman tercihleri yalnızca tarayıcıda saklanır. Harita döşemeleri, radar ve CelesTrak istekleri tarayıcıdan doğrudan ilgili sağlayıcıya gittiği için bu sağlayıcılar kullanıcının IP adresini görür; site bu istekleri kendi sunucusundan proxy'lemez.
 - Uydular için yalnızca TLE yörünge elemanlarını kullanır; görüntü veya sinyal verisi yoktur.
 
 Veriler bilgi amaçlıdır; resmî uyarı, afet müdahale veya yatırım kararı dayanağı değildir. Kaynakların doğruluğu ve gecikmesi kendi sağlayıcılarına bağlıdır.

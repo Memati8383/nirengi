@@ -1,0 +1,29 @@
+{
+  "maplibre-gl": {
+    "version": "5.24.1",
+    "channel": "latest-5",
+    "files": {
+      "maplibre-gl.js": {
+        "dist": "package/dist/maplibre-gl.js",
+        "sha256": "a9c9e2aa36d4d5b63b131f27c1272f1a28883eeecc0eddd1e0dbfae4033bc7c9",
+        "sha384": "nXMl9YiLoSG5KBPTFgvxVuIqQQcqIvo0bFrvoEaGJC6r7IibIzF1S36Zbf/sKBtL"
+      },
+      "maplibre-gl.css": {
+        "dist": "package/dist/maplibre-gl.css",
+        "sha256": "ab1e70d59ec40465bae7e7030da2f3ccf28133fd502e62bd598eefbadfd7a732",
+        "sha384": "uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK"
+      }
+    }
+  },
+  "satellite.js": {
+    "version": "5.0.0",
+    "channel": "latest",
+    "files": {
+      "satellite.min.js": {
+        "dist": "package/dist/satellite.min.js",
+        "sha256": "272c249d24483d4afaa5ca267661e92f20effa6c4fd1c1bb6a73adcdf051ca3a",
+        "sha384": "e6V1JVpc+kVNTxT0gEOla7yL4c92Romsw7itPoipfzHbEjzUwPhTv6oeVDMHHzqT"
+      }
+    }
+  }
+}

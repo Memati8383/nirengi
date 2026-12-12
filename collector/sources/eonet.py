@@ -106,7 +106,7 @@ def collect() -> dict:
             "magnitude_unit": (geom or {}).get("magnitudeUnit"),
             "source": "NASA EONET",
             "updated_at": schema.iso(),
-            "url": link or "https://eonet.gsfc.nasa.gov/",
+            "url": schema.safe_url(link) or "https://eonet.gsfc.nasa.gov/",
         }
         features.append(schema.point(lon, lat, props))
 

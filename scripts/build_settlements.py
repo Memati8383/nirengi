@@ -42,10 +42,20 @@ def iso_now() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
-def fetch(url: str, timeout: int = 180) -> bytes:
+def fetch(url: str, timeout: int = 180, max_bytes: int = 64 * 1024 * 1024) -> bytes:
     request = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "*/*"})
     with urllib.request.urlopen(request, timeout=timeout) as response:
-        return response.read()
+        chunks = []
+        total = 0
+        while True:
+            chunk = response.read(256 * 1024)
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > max_bytes:
+                raise RuntimeError(f"{url} yanıtı {max_bytes} bayt sınırını aştı")
+            chunks.append(chunk)
+        return b"".join(chunks)
 
 
 def fetch_json(url: str):
@@ -107,6 +117,16 @@ def read_points(repo: Path) -> dict[tuple[int, str, str, str], dict]:
     if len(files) < 900:
         raise SystemExit(f"topografya dosyaları eksik: {len(files)} ilçe dosyası bulundu")
     for path in files:
+        # Klonlanan depo güvenilmez girdidir: sembolik bağlantı ve depo
+        # dışına çıkan yol izleri okunmaz.
+        if path.is_symlink():
+            print(f"atlandı {path.name}: sembolik bağlantı", file=sys.stderr)
+            continue
+        try:
+            path.resolve().relative_to(repo.resolve())
+        except (OSError, ValueError):
+            print(f"atlandı {path.name}: depo dışı yol", file=sys.stderr)
+            continue
         try:
             plate = int(path.parent.name)
             payload = json.loads(path.read_text(encoding="utf-8"))

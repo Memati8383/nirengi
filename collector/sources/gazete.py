@@ -77,11 +77,9 @@ class _FihristParser(HTMLParser):
                     self.subtitle = text or None
                 self._capture, self._buf = None, []
             if self._item is not None and self._div_depth == self._item_depth:
-                title = " ".join("".join(self._item["text"]).split()).lstrip("–—- ").strip()
-                href = self._item["href"]
+                title = " ".join("".join(self._item["text"]).split()).lstrip("--- ").strip()
+                href = schema.safe_url(self._item["href"], base=BASE + "/")
                 if title and href:
-                    if href.startswith("/"):
-                        href = BASE + href
                     section = self._section()
                     if not any(item["url"] == href for item in section["items"]):
                         section["items"].append({"title": title, "url": href})

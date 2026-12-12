@@ -6,7 +6,7 @@ denenmez; sunucuyu yormamak için ilk hatada durulur.
 """
 from __future__ import annotations
 
-import gzip
+import ipaddress
 import json
 import random
 import socket
@@ -22,6 +22,11 @@ USER_AGENT = (
 )
 DEFAULT_TIMEOUT = 10
 DEFAULT_RETRIES = 3
+# Tek bir yanıtın belleğe alınacağı üst sınır. Açılmış gzip/deflate de
+# aynı sınıra tabidir; böylece bozuk veya ele geçirilmiş bir uç nokta
+# runner'ı OOM'a düşüremez.
+DEFAULT_MAX_BYTES = 32 * 1024 * 1024
+MAX_REDIRECTS = 10
 
 
 class FetchError(RuntimeError):
@@ -35,6 +40,107 @@ def _with_params(url: str, params: dict | None) -> str:
     return url + sep + urllib.parse.urlencode(params, doseq=True)
 
 
+def _validate_url(url: str) -> None:
+    """Yalnızca HTTPS ve genel bir host içeren URL'leri kabul et."""
+    parsed = urllib.parse.urlsplit(url)
+    if parsed.scheme != "https" or not parsed.hostname:
+        raise FetchError(f"geçersiz URL (HTTPS gerekli): {url}")
+    if parsed.username or parsed.password:
+        raise FetchError(f"URL kimlik bilgisi içeremez: {parsed.hostname}")
+    if not _is_public_host(parsed.hostname):
+        raise FetchError(f"özel veya çözülemeyen adres reddedildi: {parsed.hostname}")
+
+
+def _is_public_host(host: str) -> bool:
+    """Host'un çözdüğü tüm adresler genel (global) mi?
+
+    SSRF sertleştirmesi: yönlendirmeler özel, loopback, link-local veya
+    rezerve adreslere gidemez. DNS çözümlemesi ile bağlantı arasında
+    rebinding teorik olarak mümkündür; kaynaklar sabit ve HTTPS olduğu
+    için bu katman ikinci savunma hattıdır.
+    """
+    try:
+        infos = socket.getaddrinfo(host, None)
+    except OSError:
+        return False
+    if not infos:
+        return False
+    for info in infos:
+        addr = str(info[4][0]).split("%", 1)[0]
+        try:
+            ip = ipaddress.ip_address(addr)
+        except ValueError:
+            return False
+        if not ip.is_global:
+            return False
+    return True
+
+
+class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Yönlendirmelerde şema ve hedef adresini doğrular."""
+
+    max_redirections = MAX_REDIRECTS
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        parsed = urllib.parse.urlsplit(newurl)
+        if parsed.scheme != "https" or not parsed.hostname:
+            raise FetchError(f"güvenli olmayan yönlendirme reddedildi: {newurl}")
+        if parsed.username or parsed.password:
+            raise FetchError(f"yönlendirme kimlik bilgisi içeremez: {parsed.hostname}")
+        if not _is_public_host(parsed.hostname):
+            raise FetchError(f"özel adrese yönlendirme reddedildi: {parsed.hostname}")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _open(req: urllib.request.Request, timeout: int):
+    opener = urllib.request.build_opener(_SafeRedirectHandler)
+    return opener.open(req, timeout=timeout)
+
+
+def _read_limited(resp, max_bytes: int) -> bytes:
+    """Gövdeyi parça parça oku; sınırı aşınca FetchError at."""
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = resp.read(64 * 1024)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > max_bytes:
+            raise FetchError(f"yanıt {max_bytes} bayt sınırını aştı")
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
+def _decompress_limited(raw: bytes, encoding: str, max_bytes: int) -> bytes:
+    """gzip/deflate gövdeyi sınırlı aç; decompression bomb'ı reddet."""
+    if encoding == "gzip":
+        wbits = 16 + zlib.MAX_WBITS
+    elif encoding == "deflate":
+        wbits = zlib.MAX_WBITS
+    else:
+        return raw
+
+    out = bytearray()
+    data = raw
+    try:
+        while data:
+            obj = zlib.decompressobj(wbits)
+            out += obj.decompress(data, max_bytes + 1 - len(out))
+            if len(out) > max_bytes or obj.unconsumed_tail:
+                raise FetchError(f"açılmış yanıt {max_bytes} bayt sınırını aştı")
+            out += obj.flush()
+            if len(out) > max_bytes:
+                raise FetchError(f"açılmış yanıt {max_bytes} bayt sınırını aştı")
+            # gzip birden çok üyeyi art arda taşıyabilir (RFC 1952).
+            # Kalan bayt varsa yeni bir üye olarak açılmaya devam edilir;
+            # deflate'te artık bayt beklenmez.
+            data = obj.unused_data if encoding == "gzip" else b""
+    except zlib.error as exc:
+        raise FetchError(f"{encoding} gövdesi açılamadı: {exc}") from exc
+    return bytes(out)
+
+
 def get(
     url: str,
     params: dict | None = None,
@@ -45,9 +151,12 @@ def get(
     encoding: str | None = None,
     data: bytes | None = None,
     method: str | None = None,
+    max_bytes: int = DEFAULT_MAX_BYTES,
 ) -> bytes | str:
     """GET isteği atar. 3 deneme, üstel geri çekilme, sıkıştırma desteği."""
     target = _with_params(url, params)
+    _validate_url(target)
+    max_bytes = max(1024, int(max_bytes))
     hdrs = {
         "User-Agent": USER_AGENT,
         "Accept": "*/*",
@@ -60,20 +169,18 @@ def get(
     for attempt in range(max(1, retries)):
         try:
             req = urllib.request.Request(target, data=data, headers=hdrs, method=method)
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
-                raw = resp.read()
+            with _open(req, timeout) as resp:
+                raw = _read_limited(resp, max_bytes)
                 enc = (resp.headers.get("Content-Encoding") or "").lower()
-                if enc == "gzip":
-                    raw = gzip.decompress(raw)
-                elif enc == "deflate":
-                    raw = zlib.decompress(raw)
+                if enc in ("gzip", "deflate"):
+                    raw = _decompress_limited(raw, enc, max_bytes)
                 if encoding:
                     return raw.decode(encoding, errors="replace")
                 return raw
         except urllib.error.HTTPError as exc:
             detail = ""
             try:
-                detail = exc.read()[:200].decode("utf-8", errors="replace").replace("\n", " ")
+                detail = exc.read(200).decode("utf-8", errors="replace").replace("\n", " ")
             except Exception:  # noqa: BLE001
                 pass
             last_error = f"HTTP {exc.code} {detail}".strip()
