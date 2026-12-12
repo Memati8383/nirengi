@@ -167,6 +167,8 @@ Her kaynak bağımsızdır. Bir kaynak çöktüğünde:
 
 Yazma işlemi atomiktir: dosya önce geçici ada yazılır, sonra yerine taşınır. İçerik değişmediyse dosyaya hiç dokunulmaz. Böylece yarım kalmış bir yazma hiçbir zaman geçerli bir JSON'u bozmaz.
 
+Uçak ve OSM noktaları çok sayıda parça istekten oluşur. Birkaç merkez veya parça yanıt vermezse kalan veri yayınlanır ve manifest `note` alanına "N merkez alınamadı" gibi bir açıklama yazılır. adsb.lol merkezlerinin yarısından fazlası düşerse yedek OpenSky erken denenir; hiç veri gelmezse son iyi dosya korunur. Parça isteklerin toplam süresi bütçelenir, böylece yavaş bir kaynak 20 dakikalık iş akışını tıkamaz.
+
 | Birincil | Yedek | Ne zaman |
 | --- | --- | --- |
 | AFAD | USGS | AFAD yanıt vermez veya boş dönerse |
