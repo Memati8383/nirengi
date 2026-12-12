@@ -220,30 +220,15 @@ node --check docs/settlements.js
 
 GitHub cron'u pratikte gecikebilir ve yoğun saatlerde tetiklemeleri düşürebilir. Bu yüzden arayüz "eski" etiketini gösterir ama son iyi veriyi asla gizlemez.
 
-### Yerel bekçi (Windows)
+### Zamanlama sorunu (bilinen sınır)
 
-Bu depoda GitHub'ın `schedule` tetikleyicisi hiç ateşlenmedi (depo oluşturulduğundan beri 0 zamanlanmış koşu; `workflow_dispatch` sorunsuz). Zamanlama kaydı API ile devre dışı bırakılıp yeniden etkinleştirildi, yeni bir iş akışı dosyasıyla da denendi; sonuç değişmedi. Bu bir YAML hatası değil, GitHub tarafındaki zamanlayıcı sorunu.
+Bu depoda GitHub'ın `schedule` tetikleyicisi hiç ateşlenmedi: depo oluşturulduğundan beri 0 zamanlanmış koşu var, oysa `workflow_dispatch` sorunsuz çalışıyor. Doğrulananlar:
 
-Bu yüzden `scripts/watchdog.ps1` son toplama koşusu 25 dakikadan eskiyse `gh` CLI ile `workflow_dispatch` gönderir:
+- İş akışı `active`, varsayılan dal `main`, depo public, Actions servisi `operational`.
+- Zamanlama kaydı API ile devre dışı bırakılıp yeniden etkinleştirildi (kayıt tazelendi), iş akışı yeni bir dosya adıyla (`collect-data.yml`) yeniden tanımlandı.
+- YAML geçerli; aynı depoya eklenen 5 dakikalık bağımsız bir test iş akışı da hiç tetiklenmedi.
 
-```powershell
-# Kurulum (yönetici gerekmez, her 10 dakikada bir çalışır)
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\watchdog.ps1 -Install
-
-# Elle deneme
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\watchdog.ps1
-
-# Günlük
-type $env:LOCALAPPDATA\Nirengi\watchdog.log
-
-# Kaldırma
-schtasks /Delete /TN "Nirengi veri toplama bekcisi" /F
-```
-
-- Token depoda ve görevde tutulmaz; `gh` CLI'nin Windows kimlik kasasındaki oturumu kullanılır.
-- Bekçi yalnızca veri eskidiğinde tetikler; `min_interval` kuralları yine geçerlidir, yani kaynaklar gereğinden sık çekilmez.
-- Görev "Start when available" ile kurulur: bilgisayar kapalıyken kaçan turlar açılışta telafi edilir.
-- GitHub zamanlaması ileride kendiliğinden düzelirse bekçi boşta bekler (son koşu taze olduğu için hiçbir şey tetiklemez).
+Yani sorun cron ifadesinde değil, GitHub tarafındaki zamanlayıcı kaydında. Çözülene kadar veri yalnızca elle (`Actions → veri-toplama → Run workflow`) veya `repository_dispatch` ile yenilenir; site veri yaşını gösterir ve son iyi veriyi silmez.
 
 ### Dış zamanlayıcı (isteğe bağlı)
 
