@@ -66,6 +66,15 @@ def _group_lock(name: str) -> threading.Lock:
 # collector: () -> {"data": ..., "count": int, "note": str|None, "source_url": str|None}
 # min_interval: iki başarılı çalışma arasındaki en kısa süre (saniye)
 # stale_after: bu yaştan sonra arayüz "eski veri" etiketi basar
+#
+# İş akışı 20 dakikada bir çalışsa da her kaynak yalnızca kendi aralığı
+# dolunca çağrılır. Aralıklar 20 dakikanın katıdır; böylece tabloda yazan
+# değer gerçek çekim sıklığıdır. Kaynakların çoğu zaten saatte bir veya daha
+# seyrek güncellenir, ücretsiz uç noktaları gereksiz yüklemek IP kısıtlaması
+# riskini artırır. Bu tablo günde ~300 kaynak çekimi (uçak taraması 10 nokta
+# içerdiği için toplam ~550 HTTP isteği) üretir. stale_after her zaman
+# min_interval'den büyük olmalıdır, aksi halde taze veri arayüzde "eski"
+# görünür (test bunu doğrular).
 # ---------------------------------------------------------------------------
 SOURCE_SPECS: list[dict] = [
     {
@@ -74,7 +83,7 @@ SOURCE_SPECS: list[dict] = [
         "file": "afad.json",
         "layer": "earthquakes",
         "collector": afad.collect,
-        "min_interval": 300,
+        "min_interval": 1200,
         "stale_after": 3600,
         "url": "https://deprem.afad.gov.tr/",
         "license": "AFAD açık veri",
@@ -85,7 +94,7 @@ SOURCE_SPECS: list[dict] = [
         "file": "weather.json",
         "layer": "weather",
         "collector": weather.collect,
-        "min_interval": 600,
+        "min_interval": 3600,
         "stale_after": 10800,
         "url": "https://open-meteo.com/",
         "license": "CC BY 4.0 (Open-Meteo)",
@@ -96,7 +105,7 @@ SOURCE_SPECS: list[dict] = [
         "file": "airquality.json",
         "layer": "airquality",
         "collector": airquality.collect,
-        "min_interval": 600,
+        "min_interval": 3600,
         "stale_after": 10800,
         "url": "https://open-meteo.com/en/docs/air-quality-api",
         "license": "CC BY 4.0 (Open-Meteo)",
@@ -107,7 +116,7 @@ SOURCE_SPECS: list[dict] = [
         "file": "planes.json",
         "layer": "planes",
         "collector": planes.collect,
-        "min_interval": 300,
+        "min_interval": 2400,
         "stale_after": 3600,
         "url": "https://adsb.lol/",
         "license": "adsb.lol açık veri (ODbL veri kaynağı)",
@@ -118,8 +127,8 @@ SOURCE_SPECS: list[dict] = [
         "file": "satellites.json",
         "layer": "satellites",
         "collector": satellites.collect,
-        "min_interval": 21600,
-        "stale_after": 21600,
+        "min_interval": 43200,
+        "stale_after": 64800,
         "url": "https://celestrak.org/NORAD/elements/",
         "license": "CelesTrak, serbest kullanım",
     },
@@ -129,7 +138,7 @@ SOURCE_SPECS: list[dict] = [
         "file": "ibb_traffic.json",
         "layer": "traffic",
         "collector": ibb_traffic.collect,
-        "min_interval": 300,
+        "min_interval": 2400,
         "failure_cooldown": 1800,
         "stale_after": 3600,
         "url": "https://data.ibb.gov.tr/dataset/istanbul-trafik-indeksi",
@@ -164,7 +173,7 @@ SOURCE_SPECS: list[dict] = [
         "file": "tcmb.json",
         "layer": None,
         "collector": tcmb.collect,
-        "min_interval": 3600,
+        "min_interval": 21600,
         "stale_after": 93600,
         "url": "https://www.tcmb.gov.tr/kurlar/today.xml",
         "license": "TCMB, kamuya açık",
@@ -175,7 +184,7 @@ SOURCE_SPECS: list[dict] = [
         "file": "radar.json",
         "layer": "radar",
         "collector": radar.collect,
-        "min_interval": 300,
+        "min_interval": 2400,
         "stale_after": 3600,
         "url": "https://www.rainviewer.com/api.html",
         "license": "RainViewer, ücretsiz API",
@@ -186,7 +195,7 @@ SOURCE_SPECS: list[dict] = [
         "file": "eonet.json",
         "layer": "events",
         "collector": eonet.collect,
-        "min_interval": 1800,
+        "min_interval": 3600,
         "stale_after": 10800,
         "allow_empty": True,
         "url": "https://eonet.gsfc.nasa.gov/",
@@ -198,7 +207,7 @@ SOURCE_SPECS: list[dict] = [
         "file": "emsc.json",
         "layer": "emsc",
         "collector": emsc.collect,
-        "min_interval": 600,
+        "min_interval": 2400,
         "stale_after": 3600,
         "url": "https://www.seismicportal.eu/",
         "license": "EMSC açık veri",
@@ -209,7 +218,7 @@ SOURCE_SPECS: list[dict] = [
         "file": "sea.json",
         "layer": "sea",
         "collector": marine.collect,
-        "min_interval": 1800,
+        "min_interval": 3600,
         "stale_after": 10800,
         "url": "https://open-meteo.com/en/docs/marine-weather-api",
         "license": "CC BY 4.0 (Open-Meteo)",
@@ -267,7 +276,7 @@ SOURCE_SPECS: list[dict] = [
         "file": "gazete.json",
         "layer": None,
         "collector": gazete.collect,
-        "min_interval": 1800,
+        "min_interval": 10800,
         "stale_after": 43200,
         "url": "https://www.resmigazete.gov.tr/",
         "license": "Kamuya açık resmî yayın",
@@ -341,8 +350,11 @@ def run_source(spec: dict, prev: dict, *, force: bool, dry_run: bool = False) ->
             return prev, f"beklemede ({int(age)}s / {min_interval}s)"
 
     # Sürekli düşen kaynağı her turda yeniden denemek koşuyu uzatır ve
-    # kaynağı gereksiz yorar; kısa bir beklemeden sonra tekrar denenir.
-    cooldown = int(spec.get("failure_cooldown", 0))
+    # kaynağı gereksiz yorar. Varsayılan 30 dakikalık bekleme, üst üste
+    # başarısızlıkta 2 saate kadar uzar; başarıda sıfırlanır.
+    base_cooldown = int(spec.get("failure_cooldown", 1800))
+    failures = max(1, int(prev.get("failures") or 0))
+    cooldown = base_cooldown * min(failures, 4)
     if not force and cooldown and prev.get("last_error_at"):
         age = schema.now_utc().timestamp() - _parse_epoch(prev["last_error_at"])
         if age < cooldown:

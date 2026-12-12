@@ -20,17 +20,17 @@ Nirengi; depremleri, hava ve deniz durumunu, uçakları, uyduları, İstanbul tr
 
 | Grup | Katman | Kaynak | Yenileme |
 | --- | --- | --- | --- |
-| Deprem ve afet | Depremler | AFAD (yedek: USGS) | 5 dk |
-| Deprem ve afet | Depremler (EMSC) | EMSC | 10 dk |
-| Deprem ve afet | Doğa olayları | NASA EONET | 30 dk |
-| Hava ve deniz | Hava | Open-Meteo | 10 dk |
-| Hava ve deniz | Hava kalitesi | Open-Meteo | 10 dk |
-| Hava ve deniz | Deniz durumu | Open-Meteo Marine | 30 dk |
+| Deprem ve afet | Depremler | AFAD (yedek: USGS) | 20 dk |
+| Deprem ve afet | Depremler (EMSC) | EMSC | 40 dk |
+| Deprem ve afet | Doğa olayları | NASA EONET | 1 sa |
+| Hava ve deniz | Hava | Open-Meteo | 1 sa |
+| Hava ve deniz | Hava kalitesi | Open-Meteo | 1 sa |
+| Hava ve deniz | Deniz durumu | Open-Meteo Marine | 1 sa |
 | Hava ve deniz | Nehir debisi | Open-Meteo Flood | 6 sa |
-| Hava ve deniz | Yağış radarı | RainViewer | 5 dk (canlı kareler) |
-| Ulaşım ve gökyüzü | Uçaklar | adsb.lol (yedek: OpenSky) | 5 dk |
-| Ulaşım ve gökyüzü | Uydular | CelesTrak (yedek: SatNOGS) | 6 sa |
-| Ulaşım ve gökyüzü | İstanbul trafiği | İBB | 5 dk |
+| Hava ve deniz | Yağış radarı | RainViewer | 40 dk (arşiv) |
+| Ulaşım ve gökyüzü | Uçaklar | adsb.lol (yedek: OpenSky) | 40 dk |
+| Ulaşım ve gökyüzü | Uydular | CelesTrak (yedek: SatNOGS) | 12 sa |
+| Ulaşım ve gökyüzü | İstanbul trafiği | İBB | 40 dk |
 | Ulaşım ve gökyüzü | İstanbul raylı sistem | İBB / Metro İstanbul | 24 sa |
 | Ulaşım ve gökyüzü | İzmir ulaşım | İzmir Açık Veri | 6 sa |
 | Ulaşım ve gökyüzü | Ulaşım tesisleri | OpenStreetMap | 7 gün |
@@ -44,7 +44,7 @@ Alt panelde ayrıca TCMB gösterge kurları ve günün Resmî Gazete fihristi bu
 
 ### Yerleşim dizini
 
-`docs/data/settlements/` altındaki statik dizin, 10 dakikalık toplayıcıdan ayrı üretilir:
+`docs/data/settlements/` altındaki statik dizin, 20 dakikalık toplayıcıdan ayrı üretilir:
 
 - **81 il**, **973 ilçe**, **50.462 mahalle/köy** kaydı.
 - Bunların **47.746'sı konumlu**; **2.716'sı** kaynakta temsil noktası olmadığı için yalnızca aramada görünür.
@@ -78,7 +78,7 @@ Ardından <http://127.0.0.1:8765/> adresini açın. Harita, katman paneli ve dep
 ## Nasıl çalışır
 
 ```text
-GitHub Actions (10 dakikada bir)
+GitHub Actions (20 dakikada bir)
         │
         ▼
 collector/  ──►  docs/data/*.json + manifest.json  ──►  commit  ──►  GitHub Pages
@@ -91,7 +91,7 @@ Tarayıcı  ◄─────────────────────�
         └── canlı uçlar: RainViewer kareleri, CelesTrak TLE
 ```
 
-Toplayıcı yalnızca Python standart kütüphanesini kullanır. Kaynaklar paralel toplanır (varsayılan 6 iş parçacığı), aynı sunucuya giden OSM sorguları ise sırayla çalışır. Her kaynağın kendi `min_interval` değeri vardır; aynı uç nokta gereksiz yere yorulmaz. İsteklerde tanımlı bir `User-Agent`, 10 saniye zaman aşımı, üç deneme ve üstel geri çekilme uygulanır. `400/401/403/404/429/503` yanıtları kalıcı ret veya kota sayılır ve yeniden denenmez. Üst üste düşen kaynaklar (ör. GitHub IP'sinden zaman aşımına uğrayan İBB uçları) 30 dakika boyunca atlanır, böylece her turda dakikalarca boşa beklenmez.
+Toplayıcı yalnızca Python standart kütüphanesini kullanır. Kaynaklar paralel toplanır (varsayılan 6 iş parçacığı), aynı sunucuya giden OSM sorguları ise sırayla çalışır. Her kaynağın kendi `min_interval` değeri vardır; aynı uç nokta gereğinden sık yorulmaz. İsteklerde tanımlı bir `User-Agent`, 10 saniye zaman aşımı, iki deneme ve üstel geri çekilme uygulanır. `400/401/403/404/429/503` yanıtları kalıcı ret veya kota sayılır ve yeniden denenmez. Üst üste düşen kaynaklar 30 dakikadan başlayıp 2 saate kadar uzayan bir beklemenin ardından yeniden denenir, böylece her turda dakikalarca boşa beklenmez.
 
 Yerleşim dizini yılda birkaç kez değiştiği için ayrı bir aylık iş akışıyla üretilir. `scripts/build_settlements.py` resmî adları ve nüfusları TurkiyeAPI'den, temsil noktalarını `topografya/veri` deposundan, ilçe merkezlerini AEKHer'den alır.
 
@@ -208,7 +208,7 @@ node --check docs/settlements.js
 
 ## Otomasyon
 
-`.github/workflows/collect.yml` her 10 dakikada bir çalışır ve elle de tetiklenebilir:
+`.github/workflows/collect.yml` her 20 dakikada bir çalışır ve elle de tetiklenebilir:
 
 - `FORCE` girdisi bekleme sürelerini yok sayar.
 - Kaynaklar 6 iş parçacığıyla paralel toplanır; her kaynağın süresi manifestteki `duration_ms` alanına yazılır.
@@ -319,7 +319,7 @@ Kredi kartı, abonelik, alan adı veya API anahtarı gerekmez. Ücretli bir kayn
 
 ### Depo büyümesi
 
-Veri dosyaları her turda commit edildiği için git geçmişi yavaşça büyür. 10 dakikalık döngüde yılda yaklaşık **1–1,5 GB** birikir; GitHub'ın Pages deposu için önerdiği 1 GB sınırına yaklaşır. Eski veri sürümlerine ihtiyaç yoktur, bu yüzden yılda bir kez geçmiş tek commit'e indirilebilir:
+Veri dosyaları her turda commit edildiği için git geçmişi yavaşça büyür. 20 dakikalık döngüde yılda kabaca **0,5–0,8 GB** birikir (10 dakikalık döngüde bu 1–1,5 GB'a çıkar); GitHub'ın Pages deposu için önerdiği 1 GB sınırına yaklaşır. Eski veri sürümlerine ihtiyaç yoktur, bu yüzden yılda bir kez geçmiş tek commit'e indirilebilir:
 
 ```bash
 git checkout --orphan temiz
@@ -329,7 +329,7 @@ git branch -M main
 git push --force origin main
 ```
 
-Bu işlem yalnızca geçmişi kısaltır; çalışma ağacı ve son veri değişmez. Alternatif olarak `collect.yml` içindeki cron satırı `14,44 * * * *` yapılarak 30 dakikaya dönülebilir; büyüme yaklaşık üçte bire iner.
+Bu işlem yalnızca geçmişi kısaltır; çalışma ağacı ve son veri değişmez. Daha da seyrek bir döngü istenirse `collect.yml` içindeki cron satırı `8,38 * * * *` yapılarak 30 dakikaya çıkarılabilir; büyüme yaklaşık üçte bir azalır.
 
 ## Katkı
 

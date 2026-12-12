@@ -6,17 +6,17 @@ Nirengi'deki her veri anahtarsız ve ücretsiz erişilebilen bir kaynaktan gelir
 
 | Katman | Kaynak | Uç nokta | Lisans / koşul | Toplama | Eski eşiği |
 | --- | --- | --- | --- | --- | --- |
-| Depremler | AFAD | `servisnet.afad.gov.tr/apigateway/deprem/apiv2/event/filter` | AFAD kamuya açık deprem kataloğu; atıf | 5 dk | 1 sa |
-| Depremler (EMSC) | EMSC | `seismicportal.eu/fdsnws/event/1/query` | EMSC açık veri; atıf | 10 dk | 1 sa |
-| Doğa olayları | NASA EONET | `eonet.gsfc.nasa.gov/api/v3/events` | NASA açık veri (public domain) | 30 dk | 3 sa |
-| Hava | Open-Meteo | `api.open-meteo.com/v1/forecast` | CC BY 4.0; ticari olmayan ücretsiz kullanım | 10 dk | 3 sa |
-| Hava kalitesi | Open-Meteo | `air-quality-api.open-meteo.com/v1/air-quality` | CC BY 4.0; ticari olmayan ücretsiz kullanım | 10 dk | 3 sa |
-| Deniz durumu | Open-Meteo | `marine-api.open-meteo.com/v1/marine` | CC BY 4.0; ticari olmayan ücretsiz kullanım | 30 dk | 3 sa |
+| Depremler | AFAD | `servisnet.afad.gov.tr/apigateway/deprem/apiv2/event/filter` | AFAD kamuya açık deprem kataloğu; atıf | 20 dk | 1 sa |
+| Depremler (EMSC) | EMSC | `seismicportal.eu/fdsnws/event/1/query` | EMSC açık veri; atıf | 40 dk | 1 sa |
+| Doğa olayları | NASA EONET | `eonet.gsfc.nasa.gov/api/v3/events` | NASA açık veri (public domain) | 1 sa | 3 sa |
+| Hava | Open-Meteo | `api.open-meteo.com/v1/forecast` | CC BY 4.0; ticari olmayan ücretsiz kullanım | 1 sa | 3 sa |
+| Hava kalitesi | Open-Meteo | `air-quality-api.open-meteo.com/v1/air-quality` | CC BY 4.0; ticari olmayan ücretsiz kullanım | 1 sa | 3 sa |
+| Deniz durumu | Open-Meteo | `marine-api.open-meteo.com/v1/marine` | CC BY 4.0; ticari olmayan ücretsiz kullanım | 1 sa | 3 sa |
 | Nehir debisi | Open-Meteo | `flood-api.open-meteo.com/v1/flood` | CC BY 4.0; ticari olmayan ücretsiz kullanım | 6 sa | 12 sa |
-| Yağış radarı | RainViewer | `api.rainviewer.com/public/weather-maps.json` | Ücretsiz genel API; atıf: RainViewer | 5 dk (arşiv) | 1 sa |
-| Uçaklar | adsb.lol | `api.adsb.lol/v2/point/...` | Açık veri, ODbL; atıf: adsb.lol | 5 dk | 1 sa |
-| Uydular | CelesTrak | `celestrak.org/NORAD/elements/gp.php` | Serbest kullanım; garanti yok | 6 sa | 6 sa |
-| İstanbul trafiği | İBB | `api.ibb.gov.tr/tkmservices/...` | İBB Açık Veri; atıf | 5 dk | 1 sa |
+| Yağış radarı | RainViewer | `api.rainviewer.com/public/weather-maps.json` | Ücretsiz genel API; atıf: RainViewer | 40 dk (arşiv) | 1 sa |
+| Uçaklar | adsb.lol | `api.adsb.lol/v2/point/...` | Açık veri, ODbL; atıf: adsb.lol | 40 dk | 1 sa |
+| Uydular | CelesTrak | `celestrak.org/NORAD/elements/gp.php` | Serbest kullanım; garanti yok | 12 sa | 18 sa |
+| İstanbul trafiği | İBB | `api.ibb.gov.tr/tkmservices/...` | İBB Açık Veri; atıf | 40 dk | 1 sa |
 | İstanbul raylı sistem | İBB | `data.ibb.gov.tr` | İBB Açık Veri; atıf | 24 sa | 3 gün |
 | İzmir ulaşım | İzmir Açık Veri | `acikveri.bizizmir.com` | İzmir Açık Veri; atıf | 6 sa | 2 gün |
 | Hastaneler | OpenStreetMap | `overpass-api.de/api/interpreter` | ODbL 1.0; © OpenStreetMap katkıcıları; Türkiye sınırı | 7 gün | 14 gün |
@@ -29,7 +29,7 @@ Overpass sorguları önce `overpass-api.de` üzerinde denenir; 502 veya boş yan
 
 ## Yerleşim dizini
 
-Yerleşim verisi 15 dakikalık toplayıcıdan ayrı, aylık `geo.yml` iş akışıyla üretilir. Çıktı `docs/data/settlements/` altındadır ve site tarafından doğrudan okunur.
+Yerleşim verisi 20 dakikalık toplayıcıdan ayrı, aylık `geo.yml` iş akışıyla üretilir. Çıktı `docs/data/settlements/` altındadır ve site tarafından doğrudan okunur.
 
 | Veri | Kaynak | Uç nokta / dosya | Lisans / koşul | Güncelleme |
 | --- | --- | --- | --- | --- |
@@ -44,8 +44,8 @@ Yerleşim verisi 15 dakikalık toplayıcıdan ayrı, aylık `geo.yml` iş akış
 
 | Veri | Kaynak | Uç nokta | Lisans / koşul | Toplama | Eski eşiği |
 | --- | --- | --- | --- | --- | --- |
-| Gösterge kurları | TCMB | `tcmb.gov.tr/kurlar/today.xml` | Kamuya açık resmî veri | 1 sa | 26 sa |
-| Resmî Gazete fihristi | Resmî Gazete | `resmigazete.gov.tr` | Kamuya açık resmî yayın | 30 dk | 12 sa |
+| Gösterge kurları | TCMB | `tcmb.gov.tr/kurlar/today.xml` | Kamuya açık resmî veri | 6 sa | 26 sa |
+| Resmî Gazete fihristi | Resmî Gazete | `resmigazete.gov.tr` | Kamuya açık resmî yayın | 3 sa | 12 sa |
 
 Resmî Gazete için yalnızca günün başlıkları ve bağlantıları saklanır; tam metin ve ekler kaynak sitede kalır.
 
@@ -88,12 +88,12 @@ Her popup, ilgili kaynağın adını ve mümkünse kaynak bağlantısını taş�
 ## İstek politikası
 
 - Tüm isteklerde tanımlı bir `User-Agent` ve iletişim bilgisi bulunur.
-- Varsayılan zaman aşımı 10 saniye; başarısız istekte üç deneme ve üstel geri çekilme uygulanır.
+- Varsayılan zaman aşımı 10 saniye; başarısız istekte iki deneme ve üstel geri çekilme uygulanır.
 - Yalnızca HTTPS kullanılır; özel, loopback ve link-local adreslere yönlendirme reddedilir. Yanıt gövdesi ve açılmış gzip/deflate çıktısı 32 MB ile sınırlıdır; bu, bozuk veya ele geçirilmiş bir yanıtın runner'ı tüketmesini engeller.
 - `400/401/403/404/429/503` yanıtları kalıcı ret veya kota sayılır ve **yeniden denenmez**; CelesTrak gibi servisler limit aşan IP'yi firewall'a aldığı için bu kural korunur.
-- Her kaynağın `min_interval` değeri vardır; aynı uç nokta gereğinden sık çağrılmaz.
+- Her kaynağın `min_interval` değeri vardır; aynı uç nokta gereğinden sık çağrılmaz. Aralıklar 20 dakikanın katıdır, bu yüzden iş akışı her 20 dakikada bir çalışsa da günde ~300 kaynak çekimi (~550 HTTP isteği) üretilir.
 - Toplu ve ağır sorgular (OSM Overpass, uçak taraması) seyrek çalışır; aynı gruptaki Overpass sorguları paralel değil sırayla gönderilir.
-- Kaynak çöktüğünde tekrar tekrar zorlanmaz; 30 dakikalık hata beklemesi uygulanır, son iyi veri korunur ve manifest'e hata yazılır.
+- Kaynak çöktüğünde tekrar tekrar zorlanmaz; 30 dakikadan başlayıp 2 saate kadar uzayan hata beklemesi uygulanır, son iyi veri korunur ve manifest'e hata yazılır.
 
 ## Kapsam dışı
 

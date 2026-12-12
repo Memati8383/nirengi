@@ -2,13 +2,13 @@ name: veri-toplama
 
 on:
   schedule:
-    # GitHub cron gecikir ve yoğun saatlerde tetiklemeleri düşürebilir; bu yüzden
-    # dakikalar saat başından kaçırılır. 10 dakika, GitHub'ın izin verdiği
-    # en kısa aralık olan 5 dakikaya yakın ama koşu süresine göre güvenli.
+    # 20 dakikalık tur. Veri kaynaklarının çoğu zaten saatte bir veya daha
+    # seyrek güncellenir; toplayıcı her turda yalnızca min_interval'i dolan
+    # kaynaklara istek atar. Dakikalar saat başından kaçırılır ve 20'şer
+    # atlar (GitHub yoğun saatlerde :00/:30 tetiklemelerini düşürebilir).
     # Not: yeni depolarda zamanlama ilk push'ta kaydolmayabilir; bu dosyadaki
-    # her değişiklik zamanlamayı yeniden kaydeder, bu yüzden değer bilinçli
-    # olarak değiştirildi (4,14,... -> 5,15,...).
-    - cron: "5,15,25,35,45,55 * * * *"
+    # her değişiklik zamanlamayı yeniden kaydeder.
+    - cron: "8,28,48 * * * *"
   workflow_dispatch:
     inputs:
       force:

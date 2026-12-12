@@ -21,7 +21,9 @@ USER_AGENT = (
     "Turkiye acik veri panosu; iletisim: GitHub issues)"
 )
 DEFAULT_TIMEOUT = 10
-DEFAULT_RETRIES = 3
+# Tek bir istekte en fazla 2 deneme: kalıcı hatalarda sunucuyu üçüncü kez
+# yormamak için. 429/503 gibi kota sinyalleri zaten hiç denenmez.
+DEFAULT_RETRIES = 2
 # Tek bir yanıtın belleğe alınacağı üst sınır. Açılmış gzip/deflate de
 # aynı sınıra tabidir; böylece bozuk veya ele geçirilmiş bir uç nokta
 # runner'ı OOM'a düşüremez.
@@ -153,7 +155,7 @@ def get(
     method: str | None = None,
     max_bytes: int = DEFAULT_MAX_BYTES,
 ) -> bytes | str:
-    """GET isteği atar. 3 deneme, üstel geri çekilme, sıkıştırma desteği."""
+    """GET isteği atar. 2 deneme, üstel geri çekilme, sıkıştırma desteği."""
     target = _with_params(url, params)
     _validate_url(target)
     max_bytes = max(1024, int(max_bytes))

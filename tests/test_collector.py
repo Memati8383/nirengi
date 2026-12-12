@@ -151,5 +151,25 @@ class WriteJsonTest(unittest.TestCase):
             self.assertIn(b'"a":2', path.read_bytes())
 
 
+class FrequencyPolicyTest(unittest.TestCase):
+    """Ücretsiz uç noktaları yormamak için toplama aralıkları seyrek tutulur."""
+
+    def test_no_source_fetched_more_often_than_15_minutes(self):
+        for spec in M.SOURCE_SPECS:
+            self.assertGreaterEqual(spec["min_interval"], 900, spec["id"])
+
+    def test_stale_after_exceeds_interval(self):
+        for spec in M.SOURCE_SPECS:
+            self.assertGreater(spec["stale_after"], spec["min_interval"], spec["id"])
+
+    def test_default_cooldown_backs_off_with_failures(self):
+        calls = []
+        spec = _spec(collector=lambda: calls.append(1) or {"count": 1})
+        prev = {"id": "test", "last_error_at": M.schema.iso(), "failures": 4}
+        entry, status = M.run_source(spec, prev, force=False)
+        self.assertEqual(calls, [])
+        self.assertIn("/ 7200s", status)
+
+
 if __name__ == "__main__":
     unittest.main()
