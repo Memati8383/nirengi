@@ -52,6 +52,24 @@ class GazetteTest(unittest.TestCase):
         urls = [item["url"] for section in parser.sections for item in section["items"]]
         self.assertEqual(urls, ["https://www.resmigazete.gov.tr/eskiler/20260101-1.pdf"])
 
+    def test_parser_extracts_issue_number(self):
+        parser = gazete._FihristParser()
+        parser.feed(
+            '<span id="spanGazeteTarih">'
+            "12 Aral\u0131k 2026 Tarihli ve 33458 Say\u0131l\u0131 Resm\u00ee Gazete"
+            "</span>"
+            '<div class="html-title">Birinci B\u00f6l\u00fcm</div>'
+            '<div class="fihrist-item"><a href="/eskiler/20261212-1.pdf">Madde</a></div>'
+        )
+        parser.close()
+        self.assertEqual(parser.issue_no, "33458")
+
+    def test_parser_leaves_issue_number_empty_when_absent(self):
+        parser = gazete._FihristParser()
+        parser.feed('<div class="html-title">Birinci B\u00f6l\u00fcm</div>')
+        parser.close()
+        self.assertIsNone(parser.issue_no)
+
 
 if __name__ == "__main__":
     unittest.main()

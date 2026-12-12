@@ -33,6 +33,8 @@ class _FihristParser(HTMLParser):
         self._item: dict | None = None
         self._item_depth = 0
         self._in_link = False
+        self.issue_no: str | None = None
+        self._issue_buf: list[str] | None = None
 
     def _section(self) -> dict:
         title = self.subtitle or self.chapter or "Fihrist"
@@ -44,6 +46,11 @@ class _FihristParser(HTMLParser):
         return section
 
     def handle_starttag(self, tag: str, attrs) -> None:
+        # Sayı numarası başlıktaki ayrı bir span'da durur:
+        # "12 Aralık 2026 Tarihli ve 33458 Sayılı Resmî Gazete".
+        if tag == "span" and dict(attrs).get("id") == "spanGazeteTarih":
+            self._issue_buf = []
+            return
         if tag == "div":
             self._div_depth += 1
             cls = dict(attrs).get("class") or ""
@@ -59,12 +66,22 @@ class _FihristParser(HTMLParser):
             self._item["href"] = dict(attrs).get("href")
 
     def handle_data(self, data: str) -> None:
-        if self._capture is not None:
+        if self._issue_buf is not None:
+            self._issue_buf.append(data)
+        elif self._capture is not None:
             self._buf.append(data)
         elif self._item is not None and self._in_link:
             self._item["text"].append(data)
 
     def handle_endtag(self, tag: str) -> None:
+        if tag == "span":
+            if self._issue_buf is not None:
+                text = " ".join("".join(self._issue_buf).split())
+                match = re.search(r"(\d{3,})\s*Say", text)
+                if match:
+                    self.issue_no = match.group(1)
+                self._issue_buf = None
+            return
         if tag == "a":
             self._in_link = False
         elif tag == "div":
@@ -115,7 +132,7 @@ def collect() -> dict:
         "source": "Resmî Gazete",
         "source_url": URL,
         "date": _date_from_links(sections) or today,
-        "issue_no": None,
+        "issue_no": parser.issue_no,
         "note": "Günlük fihrist; tam metin ve ekler resmigazete.gov.tr adresindedir.",
         "sections": sections,
         "count": total,

@@ -28,7 +28,7 @@ vm.runInContext(
   { filename: "docs/health.js" }
 );
 
-const { escapeHtml, safeUrl } = sandbox.window.NIRENGI_UTIL;
+const { escapeHtml, safeUrl, weatherText, trafficSpanHours } = sandbox.window.NIRENGI_UTIL;
 
 test("escapeHtml tehlikeli karakterleri kaçırır", () => {
   assert.equal(
@@ -64,4 +64,36 @@ test("safeUrl javascript, data ve göreli bağlantıları reddeder", () => {
 test("safeUrl kimlik bilgisi taşıyan bağlantıları reddeder", () => {
   assert.equal(safeUrl("https://kullanici:parola@ornek.com/"), "");
   assert.equal(safeUrl("https://kullanici@ornek.com/"), "");
+});
+
+test("weatherText WMO kodlarını Türkçe metne çevirir", () => {
+  assert.equal(weatherText(0), "Açık");
+  assert.equal(weatherText("3"), "Kapalı");
+  assert.equal(weatherText(95), "Gök gürültülü fırtına");
+  assert.equal(weatherText(99), "Şiddetli dolu fırtınası");
+  for (const value of [null, undefined, "", 1234, "abc"]) {
+    assert.equal(weatherText(value), "", String(value));
+  }
+});
+
+test("trafficSpanHours etiketi veriden hesaplar", () => {
+  const fiveMinute = [];
+  const start = Date.parse("2026-12-12T00:00:00Z");
+  for (let i = 0; i < 288; i++) {
+    fiveMinute.push({ time: new Date(start + i * 300000).toISOString() });
+  }
+  assert.equal(trafficSpanHours(fiveMinute), 24);
+  assert.equal(
+    trafficSpanHours([
+      { time: "2026-12-12T00:00:00Z" },
+      { time: "2026-12-12T04:00:00Z" }
+    ]),
+    4
+  );
+  assert.equal(trafficSpanHours([]), null);
+  assert.equal(trafficSpanHours([{ time: "2026-12-12T00:00:00Z" }]), null);
+  assert.equal(
+    trafficSpanHours([{ time: "bozuk" }, { time: "2026-12-12T04:00:00Z" }]),
+    null
+  );
 });

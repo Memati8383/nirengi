@@ -33,6 +33,55 @@
     }
   }
 
+  // Open-Meteo `weather_code` alanı WMO ölçeğini kullanır. Bilinmeyen kod
+  // boş döner; çağıran taraf satırı çizmez.
+  var WEATHER_TEXT = {
+    0: "Açık",
+    1: "Az bulutlu",
+    2: "Parçalı bulutlu",
+    3: "Kapalı",
+    45: "Sisli",
+    48: "Kırağılı sis",
+    51: "Hafif çisenti",
+    53: "Çisenti",
+    55: "Yoğun çisenti",
+    56: "Dondurucu çisenti",
+    57: "Yoğun dondurucu çisenti",
+    61: "Hafif yağmur",
+    63: "Yağmur",
+    65: "Şiddetli yağmur",
+    66: "Dondurucu yağmur",
+    67: "Şiddetli dondurucu yağmur",
+    71: "Hafif kar",
+    73: "Kar",
+    75: "Yoğun kar",
+    77: "Kar taneleri",
+    80: "Hafif sağanak",
+    81: "Sağanak",
+    82: "Şiddetli sağanak",
+    85: "Hafif kar sağanağı",
+    86: "Yoğun kar sağanağı",
+    95: "Gök gürültülü fırtına",
+    96: "Dolu ile fırtına",
+    99: "Şiddetli dolu fırtınası"
+  };
+
+  function weatherText(code) {
+    if (code == null || code === "") return "";
+    var key = Number(code);
+    return Object.prototype.hasOwnProperty.call(WEATHER_TEXT, key) ? WEATHER_TEXT[key] : "";
+  }
+
+  // Geçmiş serisinin kapsadığı saati veriden hesaplar; böylece etiket
+  // sabit bir sayıya değil, gerçek zaman aralığına bağlı kalır.
+  function trafficSpanHours(history) {
+    if (!Array.isArray(history) || history.length < 2) return null;
+    var first = Date.parse(history[0] && history[0].time);
+    var last = Date.parse(history[history.length - 1] && history[history.length - 1].time);
+    if (!isFinite(first) || !isFinite(last) || last <= first) return null;
+    return Math.max(1, Math.round((last - first) / 3600000));
+  }
+
   function toTime(iso) {
     var t = Date.parse(iso);
     return isFinite(t) ? t : null;
@@ -186,6 +235,8 @@
   window.NIRENGI_UTIL = {
     escapeHtml: escapeHtml,
     safeUrl: safeUrl,
+    weatherText: weatherText,
+    trafficSpanHours: trafficSpanHours,
     fmtAge: fmtAge,
     fmtTime: fmtTime,
     fmtClock: fmtClock,

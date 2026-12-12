@@ -1484,6 +1484,7 @@
       row("Hissedilen", fmtNum(p.apparent, 1) + " °C");
       row("Rüzgâr", fmtNum(p.wind_speed, 0) + " km/sa · " + fmtNum(p.wind_direction, 0) + "°");
       row("Yağış", fmtNum(p.precipitation, 1) + " mm");
+      row("Durum", U.escapeHtml(U.weatherText(p.weather_code)));
       row("Güncelleme", U.fmtTime(p.updated_at));
     } else if (layer.kind === "air") {
       row("Avrupa AQI", fmtNum(p.aqi, 0));
@@ -1525,8 +1526,14 @@
       row("İndeks", fmtNum(p.index, 0));
       row("Seviye", U.escapeHtml(p.level || "—"));
       row("Ölçüm", U.fmtTime(p.measured_at || p.updated_at));
-      var history = (state.data.traffic && state.data.traffic.history) || [];
-      if (history.length > 1) rows.push("<dt>Son 12 sa</dt><dd>" + sparkline(history) + "</dd>");
+      // Toplayıcı 5 dakikalık adımlarla 24 saat (288 nokta) tutar; etiket
+      // serinin gerçek zaman aralığından hesaplanır, sabit yazılmaz.
+      var history = ((state.data.traffic && state.data.traffic.history) || []).slice(-288);
+      if (history.length > 1) {
+        var span = U.trafficSpanHours(history);
+        rows.push("<dt>Son " + (span || 24) + " sa</dt><dd>" +
+          sparkline(history) + "</dd>");
+      }
     } else if (layer.kind === "transit") {
       row("Ad", U.escapeHtml(p.name || p.label || "—"));
       if (p.line) row("Hat", U.escapeHtml(p.line));
@@ -1587,8 +1594,8 @@
     var values = history.slice(-48).map(function (item) { return Number(item.index); })
       .filter(function (value) { return isFinite(value); });
     if (values.length < 2) return "—";
-    var width = 120;
-    var height = 28;
+    var width = 180;
+    var height = 34;
     var min = Math.min.apply(null, values);
     var max = Math.max.apply(null, values);
     var span = max - min || 1;
@@ -1814,8 +1821,10 @@
         (rate.selling != null ? fmtNum(rate.selling, 4) : "—") + "</span></div>";
     });
     html += "</div>";
-    html += '<p class="panel-note">TCMB gösterge kurları, kaynak tarihi ' +
-      U.escapeHtml(data.date || "—") + " · çekildi " + U.fmtAge(data.fetched_at) +
+    html += '<p class="panel-note">TCMB gösterge kurları' +
+      (data.bulletin ? ", bülten " + U.escapeHtml(data.bulletin) : "") +
+      ", kaynak tarihi " + U.escapeHtml(data.date || "—") +
+      " · çekildi " + U.fmtAge(data.fetched_at) +
       " önce. Bilgi amaçlıdır, işlem dayanağı değildir.</p>";
     pane.innerHTML = html;
   }
