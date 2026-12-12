@@ -64,6 +64,9 @@ Nirengi bir kişi arama, plaka sorgulama veya hedef takip aracı değildir. Bile
   yaşını gösterir ve eşiği aşınca "eski veri" etiketi basar.
 - API anahtarı gerektiren katmanlar (FIRMS, AIS) varsayılan olarak kapalıdır; anahtar yoksa katman
   listede görünmez, uygulama bozulmaz. Anahtarlar yalnızca GitHub Actions secret olarak kullanılır.
+- İBB uç noktaları (trafik indeksi, raylı sistem) GitHub Actions IP'lerinden zaman zaman yanıt
+  vermeyebiliyor. Bu durumda son iyi veri korunur, sağlık paneli "son hata" gösterir; site çalışmaya
+  devam eder. Yerel çalıştırma veya sonraki cron denemesi veriyi tazeler.
 
 ## Lisans
 

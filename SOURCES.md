@@ -29,6 +29,10 @@ varsayılan olarak yoktur; anahtar tanımlanmadıkça listede görünmez.
 | TCMB kurları | `https://www.tcmb.gov.tr/kurlar/today.xml` | TCMB, kamuya açık; atıf: TCMB | 1 saat | Son iyi dosya korunur |
 | Resmî Gazete fihristi | `https://www.resmigazete.gov.tr/` | Kamuya açık resmî yayın; atıf: Resmî Gazete | 30 dk | Son iyi dosya korunur |
 
+> Not: İBB uç noktaları (trafik ve raylı sistem) GitHub Actions IP'lerinden zaman zaman yanıt
+> vermeyebiliyor. Bu durumda son iyi dosya korunur, `manifest.json` içinde `last_error` görünür ve
+> sağlık paneli "son hata" etiketi basar; diğer katmanlar etkilenmez.
+
 ## Kullanılmayan / anahtar gerektiren kaynaklar
 
 | Katman | Durum | Neden |
