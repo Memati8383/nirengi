@@ -71,8 +71,8 @@ def _group_lock(name: str) -> threading.Lock:
 # dolunca çağrılır. Aralıklar 20 dakikanın katıdır; böylece tabloda yazan
 # değer gerçek çekim sıklığıdır. Kaynakların çoğu zaten saatte bir veya daha
 # seyrek güncellenir, ücretsiz uç noktaları gereksiz yüklemek IP kısıtlaması
-# riskini artırır. Bu tablo günde ~300 kaynak çekimi (uçak taraması 10 nokta
-# içerdiği için toplam ~550 HTTP isteği) üretir. stale_after her zaman
+# riskini artırır. Bu tablo günde ~335 kaynak çekimi (uçak taraması 10 nokta
+# içerdiği için toplam ~650 HTTP isteği) üretir. stale_after her zaman
 # min_interval'den büyük olmalıdır, aksi halde taze veri arayüzde "eski"
 # görünür (test bunu doğrular).
 # ---------------------------------------------------------------------------

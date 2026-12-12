@@ -91,7 +91,7 @@ Her popup, ilgili kaynağın adını ve mümkünse kaynak bağlantısını taş�
 - Varsayılan zaman aşımı 10 saniye; başarısız istekte iki deneme ve üstel geri çekilme uygulanır.
 - Yalnızca HTTPS kullanılır; özel, loopback ve link-local adreslere yönlendirme reddedilir. Yanıt gövdesi ve açılmış gzip/deflate çıktısı 32 MB ile sınırlıdır; bu, bozuk veya ele geçirilmiş bir yanıtın runner'ı tüketmesini engeller.
 - `400/401/403/404/429/503` yanıtları kalıcı ret veya kota sayılır ve **yeniden denenmez**; CelesTrak gibi servisler limit aşan IP'yi firewall'a aldığı için bu kural korunur.
-- Her kaynağın `min_interval` değeri vardır; aynı uç nokta gereğinden sık çağrılmaz. Aralıklar 20 dakikanın katıdır, bu yüzden iş akışı her 20 dakikada bir çalışsa da günde ~300 kaynak çekimi (~550 HTTP isteği) üretilir.
+- Her kaynağın `min_interval` değeri vardır; aynı uç nokta gereğinden sık çağrılmaz. Aralıklar 20 dakikanın katıdır, bu yüzden iş akışı her 20 dakikada bir çalışsa da günde ~335 kaynak çekimi (~650 HTTP isteği) üretilir.
 - Toplu ve ağır sorgular (OSM Overpass, uçak taraması) seyrek çalışır; aynı gruptaki Overpass sorguları paralel değil sırayla gönderilir.
 - Kaynak çöktüğünde tekrar tekrar zorlanmaz; 30 dakikadan başlayıp 2 saate kadar uzayan hata beklemesi uygulanır, son iyi veri korunur ve manifest'e hata yazılır.
 
