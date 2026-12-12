@@ -59,12 +59,12 @@
     var limit = entry.stale_after_seconds || entry.staleAfter || 3600;
     var age = (now - Date.parse(entry.last_success)) / 1000;
     if (!isFinite(age)) return "err";
-    if (age > limit) return "warn";
+    if (age > limit) return "stale";
     if (entry.last_error) return "warn";
     return "ok";
   }
 
-  var LABELS = { ok: "çalışıyor", warn: "eski veri", err: "hata", off: "kapalı" };
+  var LABELS = { ok: "çalışıyor", stale: "eski veri", warn: "son hata", err: "hata", off: "kapalı" };
 
   function render(manifest, container, opts) {
     opts = opts || {};
@@ -73,7 +73,7 @@
       return { ok: 0, warn: 0, err: 0, off: 0 };
     }
     var now = Date.now();
-    var counts = { ok: 0, warn: 0, err: 0, off: 0 };
+    var counts = { ok: 0, warn: 0, stale: 0, err: 0, off: 0 };
     var rows = manifest.sources.map(function (src) {
       var status = statusOf(src, now);
       counts[status] = (counts[status] || 0) + 1;
@@ -81,17 +81,14 @@
         ? '<div class="health-detail">Son hata: <code>' + escapeHtml(src.last_error) + "</code></div>"
         : "";
       var note = src.note ? '<div class="health-detail">' + escapeHtml(src.note) + "</div>" : "";
-      var staleBadge = status === "warn"
-        ? ' <span class="badge badge-stale">eski</span>'
-        : status === "off"
-          ? ' <span class="badge badge-off">anahtar yok</span>'
-          : "";
-      return '<div class="health-row ' + (status === "off" ? "warn" : status) + '">' +
+      var rowClass = status === "off" || status === "stale" ? "warn" : status;
+      var badgeClass = status === "ok" ? "live" : status === "off" ? "off" : status === "err" ? "err" : "stale";
+      return '<div class="health-row ' + rowClass + '">' +
         '<span class="health-dot"></span>' +
         "<div>" +
           '<div class="health-name">' + escapeHtml(src.name) +
-            ' <span class="badge badge-' + (status === "ok" ? "live" : status === "warn" ? "stale" : "off") + '">' +
-              (LABELS[status] || status) + "</span>" + staleBadge +
+            ' <span class="badge badge-' + badgeClass + '">' +
+              (LABELS[status] || status) + "</span>" +
           "</div>" +
           err + note +
           (src.url ? '<div class="health-detail"><a href="' + escapeHtml(src.url) +
@@ -112,7 +109,8 @@
 
   function pill(counts, pill, dot, text) {
     if (!pill) return;
-    var total = (counts.ok || 0) + (counts.warn || 0) + (counts.err || 0) + (counts.off || 0);
+    var total = (counts.ok || 0) + (counts.warn || 0) + (counts.stale || 0) +
+      (counts.err || 0) + (counts.off || 0);
     var cls = "status-pill";
     var label = "sistem normal";
     if (!total) {
@@ -121,16 +119,20 @@
     } else if (counts.err > 0) {
       cls += " is-error";
       label = counts.err + " kaynak hata";
+    } else if (counts.stale > 0) {
+      cls += " is-warn";
+      label = counts.stale + " kaynak eski";
     } else if (counts.warn > 0) {
       cls += " is-warn";
-      label = counts.warn + " kaynak eski";
+      label = counts.warn + " kaynak uyarı";
     } else {
       cls += " is-ok";
     }
     pill.className = cls;
     if (text) text.textContent = label;
-    if (pill) pill.title = "Sağlık: " + counts.ok + " çalışıyor, " + counts.warn +
-      " eski, " + counts.err + " hata, " + (counts.off || 0) + " kapalı";
+    if (pill) pill.title = "Sağlık: " + counts.ok + " çalışıyor, " + (counts.stale || 0) +
+      " eski, " + (counts.warn || 0) + " uyarı, " + counts.err + " hata, " +
+      (counts.off || 0) + " kapalı";
   }
 
   window.NIRENGI_UTIL = {

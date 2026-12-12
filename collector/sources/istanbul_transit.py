@@ -62,6 +62,6 @@ def collect() -> dict:
     return {
         "data": data,
         "count": len(features),
-        "note": f"{len(features)} istasyon · İETT canlı araç servisi anahtar istiyor",
+        "note": f"{len(features)} istasyon · İETT canlı araç servisi anahtarsız çalışmıyor",
         "source_url": SOURCE_URL,
     }
