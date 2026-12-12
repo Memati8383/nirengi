@@ -1178,6 +1178,41 @@ html[data-theme="light"] #theme-btn .icon-moon { display: block; }
   }
 }
 
+/* Saydamlığı azaltmak isteyenler için yarı saydam yüzeyleri opak yap. */
+@media (prefers-reduced-transparency: reduce) {
+  #topbar, #layers-panel, #bottom-panel, .modal-card, .toast {
+    background: var(--panel-solid);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .modal { background: rgba(0, 0, 0, 0.72); }
+}
+
+/* Daha yüksek karşıtlık isteyenlerde ikincil metni ve sınırları güçlendir. */
+@media (prefers-contrast: more) {
+  :root {
+    --muted: #c3d0e4;
+    --border: #4a5d7d;
+    --border-soft: #35455f;
+  }
+  html[data-theme="light"] {
+    --muted: #33445a;
+    --border: #8fa1b8;
+    --border-soft: #b3c1d3;
+  }
+  .layer-row, .status-pill, .icon-btn, .search { border-color: var(--border); }
+  :focus-visible { outline-width: 3px; }
+}
+
+/* Windows yüksek karşıtlık modunda odak halkası ve kenarlar sistem paletini
+ * kullanır; harita ve raster katmanlar resim olduğu için etkilenmez. */
+@media (forced-colors: active) {
+  :focus-visible { outline: 3px solid Highlight; }
+  #topbar, #layers-panel, #bottom-panel, .modal-card, .toast {
+    border: 1px solid CanvasText;
+  }
+}
+
 /* MapLibre kontrol düğmeleri temaya uysun. */
 .maplibregl-ctrl-group {
   background: var(--panel-solid);

@@ -6,8 +6,11 @@ from datetime import datetime, timedelta, timezone
 from collector import http, schema
 from collector.sources import usgs
 
-URL = "https://deprem.afad.gov.tr/apiv2/event/filter"
-# AFAD zaman damgaları Türkiye yerel saatidir (yaz saati uygulaması yok, sabit UTC+3).
+# Eski deprem.afad.gov.tr adresi yeni ağ geçidine yönlendiriyor; doğrudan
+# servisnet kullanılır, böylece fazladan yönlendirme ve zaman aşımı olmaz.
+URL = "https://servisnet.afad.gov.tr/apigateway/deprem/apiv2/event/filter"
+# AFAD zaman damgaları ve start/end parametreleri Türkiye yerel saatidir
+# (yaz saati uygulaması yok, sabit UTC+3).
 TR = timezone(timedelta(hours=3))
 
 
@@ -32,7 +35,7 @@ def collect(days: int = 2) -> dict:
             params={
                 "start": start.strftime("%Y-%m-%d %H:%M:%S"),
                 "end": end.strftime("%Y-%m-%d %H:%M:%S"),
-                "limit": 500,
+                "limit": 1000,
             },
             timeout=20,
             headers={"Accept": "application/json"},

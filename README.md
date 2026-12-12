@@ -236,6 +236,8 @@ docs/                    GitHub Pages kökü (statik site)
   settlements.js         yerleşim dizini, arama ve il bazlı birim yükleme
   health.js              sağlık paneli ve biçim yardımcıları
   app.js                 harita, veri, radar, uydular, paneller
+  robots.txt             arama motoru kuralları
+  sitemap.xml            tek sayfalık site haritası
   preview.png            README görseli
   data/                  üretilen JSON veriler ve manifest
   data/settlements/      il, ilçe, mahalle/köy dizini ve arama
@@ -249,7 +251,9 @@ scripts/
 
 Arayüz tek bir vurgu rengi, sakin yüzeyler ve sıkı bir tipografi ölçeği kullanır. Tüm boşluklar 4 px tabanlı token'lardan, yazı boyutları tek bir ölçekten gelir. Paneller yarı saydamdır; harita arkadan hafifçe görünür. Harita "Operate" yüzeyi olarak ele alınır: kontroller kısa, durum bilgisi her zaman görünür, süsleme yerine okunabilirlik önce gelir.
 
-Mobilde katman paneli soldan açılan bir çekmeceye, alt panel sürüklenebilir bir alt sayfaya dönüşür. `prefers-reduced-motion` desteklenir; odak halkaları, `aria-expanded`, sekme ok tuşları ve modal odak tuzağı korunur.
+Mobilde katman paneli soldan açılan bir çekmeceye, alt panel sürüklenebilir bir alt sayfaya dönüşür. `prefers-reduced-motion`, `prefers-contrast: more`, `prefers-reduced-transparency` ve Windows yüksek karşıtlık (`forced-colors`) tercihleri desteklenir; odak halkaları, `aria-expanded`, sekme ok tuşları ve modal odak tuzağı korunur. Sekme gizlenince radar ve uydu zamanlayıcıları durur, geri dönüldüğünde tazelenir.
+
+GitHub Pages yanıt başlığı gönderemediği için güvenlik politikası `index.html` içindeki CSP meta etiketiyle verilir; `frame-ancestors`, `report-uri` ve `sandbox` meta ile çalışmadığından kullanılmaz. Sayfa ayrıca schema.org `WebSite` ve `Dataset` JSON-LD, `robots.txt` ve `sitemap.xml` taşır.
 
 ## Sınırlar
 

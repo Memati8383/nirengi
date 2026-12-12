@@ -6,7 +6,7 @@ Nirengi'deki her veri anahtarsız ve ücretsiz erişilebilen bir kaynaktan gelir
 
 | Katman | Kaynak | Uç nokta | Lisans / koşul | Toplama | Eski eşiği |
 | --- | --- | --- | --- | --- | --- |
-| Depremler | AFAD | `deprem.afad.gov.tr/apiv2/event/filter` | AFAD kamuya açık deprem kataloğu; atıf | 5 dk | 1 sa |
+| Depremler | AFAD | `servisnet.afad.gov.tr/apigateway/deprem/apiv2/event/filter` | AFAD kamuya açık deprem kataloğu; atıf | 5 dk | 1 sa |
 | Depremler (EMSC) | EMSC | `seismicportal.eu/fdsnws/event/1/query` | EMSC açık veri; atıf | 10 dk | 1 sa |
 | Doğa olayları | NASA EONET | `eonet.gsfc.nasa.gov/api/v3/events` | NASA açık veri (public domain) | 30 dk | 3 sa |
 | Hava | Open-Meteo | `api.open-meteo.com/v1/forecast` | CC BY 4.0; ticari olmayan ücretsiz kullanım | 10 dk | 3 sa |

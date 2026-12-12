@@ -156,6 +156,34 @@
 
     map.on("load", onStyleReady);
     map.on("style.load", onStyleReady);
+
+    // OpenFreeMap sprite'ında bulunmayan görseller (ör. "circle-11") için
+    // yerel yedek üretilir: uyarı susar, sembol metinleri görünür kalır.
+    map.on("styleimagemissing", function (event) {
+      var id = event && event.id;
+      if (!id || map.hasImage(id)) return;
+      var canvas = document.createElement("canvas");
+      var ctx;
+      if (id === "circle-11") {
+        canvas.width = 16;
+        canvas.height = 16;
+        ctx = canvas.getContext("2d");
+        ctx.beginPath();
+        ctx.arc(8, 8, 3.2, 0, Math.PI * 2);
+        ctx.fillStyle = "#cbd5e1";
+        ctx.fill();
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = "rgba(5,10,20,0.75)";
+        ctx.stroke();
+      } else {
+        // Bilinmeyen desen/simge: saydam tut, metin ve diğer katmanlar bozulmasın.
+        canvas.width = 1;
+        canvas.height = 1;
+        ctx = canvas.getContext("2d");
+      }
+      try { map.addImage(id, ctx.getImageData(0, 0, canvas.width, canvas.height)); } catch (e) {}
+    });
+
     map.on("click", onMapClick);
     map.on("moveend", function () {
       clearTimeout(state.unitsTimer);
@@ -226,6 +254,8 @@
       return;
     }
 
+    if (layer.kind === "satellites" && !state.enabled[layer.id]) stopSatTimer();
+
     removeSourceAndLayers("src-" + layer.id);
     var data = state.data[layer.id];
     if (!state.enabled[layer.id] || !data || !data.features) return;
@@ -242,7 +272,10 @@
       return;
     }
 
-    if (layer.kind === "satellites") updateSatellitePositions();
+    if (layer.kind === "satellites") {
+      updateSatellitePositions();
+      startSatTimer();
+    }
   }
 
   function layerSpecs(layer) {
@@ -712,6 +745,8 @@
       } catch (e) {}
       return;
     }
+    // Gizli sekmede kare değiştirmenin anlamı yok; görünür olunca devam eder.
+    if (document.hidden) return;
     radar.timer = setInterval(function () {
       var source = state.map.getSource("src-radar");
       if (!source || !radar.frames.length) return;
@@ -886,6 +921,19 @@
     });
   }
 
+  function stopSatTimer() {
+    if (state.sat.timer) {
+      clearInterval(state.sat.timer);
+      state.sat.timer = null;
+    }
+  }
+
+  function startSatTimer() {
+    if (state.sat.timer || !state.sat.records.length || document.hidden) return;
+    if (!state.enabled.satellites) return;
+    state.sat.timer = setInterval(updateSatellitePositions, 1000);
+  }
+
   function setSatelliteRecords(list, mode) {
     if (!window.satellite) {
       console.warn("satellite.js yüklenemedi; uydu katmanı devre dışı.");
@@ -905,9 +953,7 @@
     state.sat.mode = mode;
     state.meta.satellites = { loadedAt: Date.now(), count: records.length, mode: mode };
     updateSatellitePositions();
-    if (!state.sat.timer) {
-      state.sat.timer = setInterval(updateSatellitePositions, 1000);
-    }
+    startSatTimer();
     renderLayerPanel();
   }
 
@@ -2192,6 +2238,39 @@
     if (window.innerWidth > 860) setSheet(true);
   }
 
+  /* ---------- yaşam döngüsü ---------- */
+
+  function bindLifecycle() {
+    // Sekme gizlenince radar ve uydu zamanlayıcıları durur; pil ve ağ boşa
+    // tüketilmez. Geri dönüldüğünde konumlar hemen tazelenir.
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden) {
+        stopRadarTimer();
+        stopSatTimer();
+        return;
+      }
+      if (state.enabled.satellites && state.sat.records.length) {
+        updateSatellitePositions();
+        startSatTimer();
+      }
+      if (state.enabled.radar && state.map && state.map.getSource("src-radar")) {
+        startRadarTimer();
+      }
+      if (!state.manifestAt || Date.now() - state.manifestAt > 120000) {
+        loadManifest(false).then(renderTabs);
+      }
+    });
+
+    window.addEventListener("offline", function () {
+      toast("Bağlantı kesildi; son yüklenen veriler gösteriliyor.", 6000);
+    });
+
+    window.addEventListener("online", function () {
+      toast("Bağlantı geri geldi; veriler yenileniyor.");
+      loadManifest(false).then(renderTabs);
+    });
+  }
+
   function boot() {
     initTheme();
     loadSavedLayers();
@@ -2207,6 +2286,7 @@
 
     initMap();
     bindChrome();
+    bindLifecycle();
     state.booted = true;
 
     loadManifest(true).then(renderTabs);

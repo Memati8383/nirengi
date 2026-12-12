@@ -3,6 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- GitHub Pages yanıt başlığı gönderemediği için CSP meta ile verilir.
+       frame-ancestors, report-uri ve sandbox meta etiketinde çalışmaz. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://tilecache.rainviewer.com; font-src 'self' https://tiles.openfreemap.org; connect-src 'self' https://tiles.openfreemap.org https://api.rainviewer.com https://tilecache.rainviewer.com https://celestrak.org; worker-src 'self' blob:; child-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>Nirengi — Türkiye Açık Veri Panosu</title>
   <meta name="description" content="Deprem, hava, uçak, uydu, trafik, acil noktalar ve il/ilçe/mahalle dizinini tek haritada toplayan Türkiye açık veri panosu. Anahtarsız, sunucusuz, 0 TL.">
   <meta name="theme-color" content="#070c16">
@@ -18,11 +21,70 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="canonical" href="https://memati8383.github.io/nirengi/">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="sitemap" type="application/xml" href="sitemap.xml">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://memati8383.github.io/nirengi/#website",
+        "url": "https://memati8383.github.io/nirengi/",
+        "name": "Nirengi",
+        "alternateName": "Nirengi — Türkiye Açık Veri Panosu",
+        "inLanguage": "tr-TR",
+        "description": "Deprem, hava, uçak, uydu, trafik ve acil noktaları tek haritada toplayan anahtarsız, sunucusuz Türkiye açık veri panosu."
+      },
+      {
+        "@type": "Dataset",
+        "@id": "https://memati8383.github.io/nirengi/#dataset",
+        "name": "Nirengi Türkiye açık veri katmanları",
+        "description": "AFAD, USGS, EMSC, Open-Meteo, adsb.lol, OpenSky, CelesTrak, NASA EONET, RainViewer, İBB ve İzmir açık verisi ile OpenStreetMap tabanlı acil ve ulaşım noktalarını; TurkiyeAPI, TÜİK ADNKS 2025 ve AEKHer kaynaklı il, ilçe, mahalle ve köy diziniyle birleştiren açık GeoJSON veri kümesi. Tüm katmanlar source, updated_at ve label alanlarını taşır.",
+        "url": "https://memati8383.github.io/nirengi/",
+        "inLanguage": "tr",
+        "isAccessibleForFree": true,
+        "license": "https://github.com/Memati8383/nirengi/blob/main/SOURCES.md",
+        "creator": {
+          "@type": "Person",
+          "name": "Memati8383",
+          "url": "https://github.com/Memati8383"
+        },
+        "spatialCoverage": {
+          "@type": "Place",
+          "name": "Türkiye",
+          "geo": {
+            "@type": "GeoShape",
+            "box": "35.8,25.6,42.1,44.8"
+          }
+        },
+        "keywords": [
+          "Türkiye", "açık veri", "deprem", "hava durumu", "hava kalitesi",
+          "uçak takibi", "uydu", "trafik", "acil noktalar", "il ilçe mahalle"
+        ],
+        "distribution": [
+          {
+            "@type": "DataDownload",
+            "name": "Veri kaynakları manifesti",
+            "description": "18 kaynağın son güncelleme zamanı, kayıt sayısı ve sağlık durumu.",
+            "contentUrl": "https://memati8383.github.io/nirengi/data/manifest.json",
+            "encodingFormat": "application/json"
+          },
+          {
+            "@type": "DataDownload",
+            "name": "Deprem katmanı (AFAD)",
+            "contentUrl": "https://memati8383.github.io/nirengi/data/afad.json",
+            "encodingFormat": "application/geo+json"
+          }
+        ]
+      }
+    ]
+  }
+  </script>
   <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin>
   <link rel="preconnect" href="https://api.rainviewer.com" crossorigin>
   <link rel="preconnect" href="https://tilecache.rainviewer.com">
   <link rel="stylesheet" href="vendor/maplibre-gl.css?v=4.7.1">
-  <link rel="stylesheet" href="style.css?v=27">
+  <link rel="stylesheet" href="style.css?v=28">
 </head>
 <body>
   <a class="skip-link" href="#layer-list">Katman listesine geç</a>
@@ -129,9 +191,9 @@
 
   <script src="vendor/maplibre-gl.js?v=4.7.1"></script>
   <script src="vendor/satellite.min.js?v=5.0.0"></script>
-  <script src="layers.js?v=27"></script>
-  <script src="health.js?v=27"></script>
-  <script src="settlements.js?v=27"></script>
-  <script src="app.js?v=27"></script>
+  <script src="layers.js?v=28"></script>
+  <script src="health.js?v=28"></script>
+  <script src="settlements.js?v=28"></script>
+  <script src="app.js?v=28"></script>
 </body>
 </html>
