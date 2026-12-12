@@ -1158,6 +1158,17 @@ html[data-theme="light"] #theme-btn .icon-moon { display: block; }
   .sheet-toggle { min-width: 44px; min-height: 44px; }
 }
 
+/* Dokunmatikte :hover takılı kalmasın; geri bildirim :active ile verilir. */
+@media (hover: none) {
+  .status-pill:hover { border-color: var(--border); color: var(--muted); }
+  .icon-btn:hover { color: var(--muted); border-color: var(--border); }
+  .layer-row:hover,
+  .search-hit:hover { background: transparent; }
+  .tab:hover:not(.is-active) { color: var(--muted); }
+  .sheet-toggle:hover { background: transparent; color: var(--muted); }
+  .link-btn:hover { text-decoration: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.001ms !important;
