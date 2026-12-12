@@ -208,7 +208,7 @@ node --check docs/settlements.js
 
 ## Otomasyon
 
-`.github/workflows/collect.yml` her 20 dakikada bir çalışır ve elle de tetiklenebilir:
+`.github/workflows/collect-data.yml` her 20 dakikada bir çalışır ve elle de tetiklenebilir:
 
 - `FORCE` girdisi bekleme sürelerini yok sayar.
 - Kaynaklar 6 iş parçacığıyla paralel toplanır; her kaynağın süresi manifestteki `duration_ms` alanına yazılır.
@@ -354,7 +354,7 @@ git branch -M main
 git push --force origin main
 ```
 
-Bu işlem yalnızca geçmişi kısaltır; çalışma ağacı ve son veri değişmez. Daha da seyrek bir döngü istenirse `collect.yml` içindeki cron satırı `8,38 * * * *` yapılarak 30 dakikaya çıkarılabilir; büyüme yaklaşık üçte bir azalır.
+Bu işlem yalnızca geçmişi kısaltır; çalışma ağacı ve son veri değişmez. Daha da seyrek bir döngü istenirse `collect-data.yml` içindeki cron satırı `8,38 * * * *` yapılarak 30 dakikaya çıkarılabilir; büyüme yaklaşık üçte bir azalır.
 
 ## Katkı
 

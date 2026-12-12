@@ -23,7 +23,7 @@ ANSI okur ve Turkce karakterler bozulur.
 #>
 param(
     [string]$Repo = "Memati8383/nirengi",
-    [string]$Workflow = "collect.yml",
+    [string]$Workflow = "collect-data.yml",
     [int]$MaxAgeMinutes = 25,
     [int]$IntervalMinutes = 10,
     [switch]$Install
