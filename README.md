@@ -227,13 +227,14 @@ GitHub cron'u pratikte gecikebilir ve yoğun saatlerde tetiklemeleri düşürebi
 
 ### Zamanlama sorunu (bilinen sınır)
 
-Bu depoda GitHub'ın `schedule` tetikleyicisi hiç ateşlenmedi: depo oluşturulduğundan beri 0 zamanlanmış koşu var, oysa `workflow_dispatch` sorunsuz çalışıyor. Doğrulananlar:
+Bu depoda GitHub'ın `schedule` tetikleyicisi henüz ateşlenmedi: depo oluşturulduğundan beri 0 zamanlanmış koşu var, oysa `workflow_dispatch` ve `repository_dispatch` sorunsuz çalışıyor. Bu bir YAML hatası değil; GitHub'ın paylaşımlı zamanlayıcısındaki bilinen bozulma:
 
-- İş akışı `active`, varsayılan dal `main`, depo public, Actions servisi `operational`.
-- Zamanlama kaydı API ile devre dışı bırakılıp yeniden etkinleştirildi (kayıt tazelendi), iş akışı yeni dosya adlarıyla yeniden tanımlandı.
-- YAML geçerli; aynı depoya eklenen 5 dakikalık bağımsız bir test iş akışı da hiç tetiklenmedi.
+- GitHub dokümanı `schedule` olayını "en iyi çaba" olarak tanımlar: yoğun saatlerde gecikebilir ve kuyruktaki işler düşebilir.
+- 2026 boyunca, özellikle 26 Ağustos 2026 kesintisinden sonra, birçok herkese açık depoda 4-10 saatlik gecikmeler ve tamamen düşen slotlar bildirildi; yeni ve düşük trafikli depolara daha düşük öncelik veriliyor.
+- Denenenler: iş akışını yeni dosya adıyla yeniden tanımlama, devre dışı bırakıp yeniden etkinleştirme, cron dakikasını değiştirme (`9,29,49 * * * *`) ve varsayılan dala push. Depoya eklenen 5 dakikalık bağımsız test iş akışı da hiç tetiklenmedi.
+- Hesabın `Memati8383` deposunda geçmişte 139 zamanlanmış koşu var; yani hesap düzeyinde kalıcı bir yasak görünmüyor. Sorun bu deponun/yeni depo kaydının zamanlayıcı durumunda.
 
-Yani sorun cron ifadesinde değil, GitHub tarafındaki zamanlayıcı kaydında. Veri, zamanlayıcı çalışana kadar elle (`Actions → veri-toplama → Run workflow`) yenilenir; site veri yaşını ve son koşu anını gösterir, son iyi veriyi silmez.
+Kayıt tazelendikten sonra 48 saat izlenir. Hâlâ 0 koşu varsa GitHub Support'a iş akışı kimliği, varsayılan dal SHA'sı, beklenen UTC slotları ve boş `event=schedule` sonucuyla başvurulur; zamanlayıcı kuyruğunu yalnızca GitHub tarafı görebilir. O zamana kadar veri, `Actions → veri-toplama → Run workflow` ile elle yenilenir; site veri yaşını ve son koşu anını gösterir, son iyi veriyi silmez.
 
 `.github/workflows/geo.yml` her ayın 1'inde yerleşim dizinini yeniler:
 
