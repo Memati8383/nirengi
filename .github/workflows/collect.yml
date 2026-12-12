@@ -5,7 +5,10 @@ on:
     # GitHub cron gecikir ve yoğun saatlerde tetiklemeleri düşürebilir; bu yüzden
     # dakikalar saat başından kaçırılır. 10 dakika, GitHub'ın izin verdiği
     # en kısa aralık olan 5 dakikaya yakın ama koşu süresine göre güvenli.
-    - cron: "4,14,24,34,44,54 * * * *"
+    # Not: yeni depolarda zamanlama ilk push'ta kaydolmayabilir; bu dosyadaki
+    # her değişiklik zamanlamayı yeniden kaydeder, bu yüzden değer bilinçli
+    # olarak değiştirildi (4,14,... -> 5,15,...).
+    - cron: "5,15,25,35,45,55 * * * *"
   workflow_dispatch:
     inputs:
       force:
