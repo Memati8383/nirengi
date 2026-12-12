@@ -588,7 +588,8 @@
   function onMapClick(e) {
     var ids = interactiveLayerIds();
     if (!ids.length) return;
-    var hits = state.map.queryRenderedFeatures(e.point, { layers: ids });
+    var hits = state.map.queryRenderedFeatures(e.point, { layers: ids })
+      .filter(function (h) { return !/-halo$/.test(h.layer.id); }); // halo süs, tıklamayı çalmasın
     if (!hits.length) return;
     var hit = hits[0];
     var layerId = hit.layer.id.replace(/-(c|t|i|halo)$/, "");
@@ -706,7 +707,11 @@
 
   function loadSatellites(archive) {
     // Önce CelesTrak'tan canlı TLE dene, olmazsa manifest arşivine düş.
-    fetch("https://celestrak.org/NORAD/elements/gp.php?GROUP=stations&FORMAT=tle", { cache: "no-store" })
+    // CelesTrak bazen yanıt vermeden asılı kalıyor; 8 saniyede kes.
+    var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var timer = controller ? setTimeout(function () { controller.abort(); }, 8000) : null;
+    fetch("https://celestrak.org/NORAD/elements/gp.php?GROUP=stations&FORMAT=tle",
+      { cache: "no-store", signal: controller ? controller.signal : undefined })
       .then(function (r) {
         if (!r.ok) throw new Error("HTTP " + r.status);
         return r.text();
@@ -714,9 +719,11 @@
       .then(function (text) {
         var parsed = parseTle(text);
         if (!parsed.length) throw new Error("TLE boş");
+        if (timer) clearTimeout(timer);
         setSatellites(parsed, "canlı");
       })
       .catch(function (err) {
+        if (timer) clearTimeout(timer);
         console.warn("CelesTrak TLE alınamadı, arşiv kullanılıyor:", err.message);
         if (archive && archive.satellites && archive.satellites.length) {
           setSatellites(archive.satellites, "arşiv");
@@ -830,6 +837,8 @@
       var src = srcEntry(layer.sourceId);
       var meta = state.layerMeta[layer.id] || {};
       var data = state.data[layer.id];
+      // Anahtar gerektiren katmanlar veri yoksa listede hiç görünmez.
+      if (layer.keyGated && !data) return;
       var count = data ? (meta.count != null ? meta.count : countOf(layer, data)) : 0;
       var active = !!(src && src.active);
       var hasData = !!data;
@@ -848,7 +857,11 @@
         (layer.keyGated ? "anahtar yok" : "katman kapalı") + "</span>";
       else if (!active && !hasData) badges += '<span class="badge badge-off">kapalı</span>';
       if (stale) badges += '<span class="badge badge-stale">eski</span>';
-      if (layer.live) badges += '<span class="badge badge-live">canlı</span>';
+      if (layer.live) {
+        // Uydu katmanı CelesTrak'a ulaşamazsa arşive düşer; rozet bunu söyler.
+        if (meta.mode === "arşiv") badges += '<span class="badge badge-archive">arşiv</span>';
+        else if (meta.mode === "canlı") badges += '<span class="badge badge-live">canlı</span>';
+      }
       if (layer.archive && active) badges += '<span class="badge badge-archive">arşiv</span>';
 
       var metaText = count

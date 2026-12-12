@@ -181,6 +181,8 @@ html[data-theme="light"] .brand-mark { background: #eef4ff; }
 .icon-btn.close { font-size: 20px; line-height: 1; border: 0; width: 28px; height: 28px; }
 
 .layers-toggle { display: none; }
+/* Masaüstünde panel sabit; kapat düğmesi yalnızca mobil çekmecede gerekli. */
+#layers-close { display: none; }
 
 #theme-btn .icon-moon { display: none; }
 html[data-theme="light"] #theme-btn .icon-sun { display: none; }
@@ -624,6 +626,7 @@ html[data-theme="light"] #theme-btn .icon-moon { display: block; }
     z-index: 40;
   }
   #layers-panel.is-open { transform: translateX(0); }
+  #layers-close { display: grid; }
 
   #bottom-panel {
     left: 0;

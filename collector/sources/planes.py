@@ -1,8 +1,11 @@
-"""adsb.lol uçak arşivi.
+"""adsb.lol uçak arşivi, yedek olarak OpenSky.
 
 Tarayıcı CORS başlığı alamadığı için uçak konumları Actions içinde toplanır.
 Bu dosya 15 dakikalık arşivdir; arayüz bunu "arşiv" olarak etiketler ve
 her uçağın görülme yaşını popup'ta gösterir.
+
+adsb.lol tamamen düşerse anahtarsız OpenSky anonim uç noktası denenir.
+İki kaynak da yoksa main.py son iyi dosyayı silmez.
 """
 from __future__ import annotations
 
@@ -25,12 +28,12 @@ CENTERS = [
 ]
 RADIUS_NM = 180
 
+OPENSKY_URL = "https://opensky-network.org/api/states/all"
+OPENSKY_BBOX = {"lamin": 35.8, "lomin": 25.6, "lamax": 42.3, "lomax": 44.8}
 
-def collect() -> dict:
-    cached_at = schema.iso()
+
+def _adsb_seen(errors: list[str]) -> dict:
     seen = {}
-    errors = []
-
     for name, lat, lon in CENTERS:
         try:
             payload = http.get_json(URL.format(lat=f"{lat:.3f}", lon=f"{lon:.3f}", radius=RADIUS_NM),
@@ -46,6 +49,52 @@ def collect() -> dict:
             old = seen.get(hex_code)
             if old is None or seen_pos < old[0]:
                 seen[hex_code] = (seen_pos, aircraft)
+    return seen
+
+
+def _opensky_seen() -> dict:
+    """OpenSky states_all: [icao24, callsign, ülke, zaman, temas, boylam, enlem, ...]."""
+    payload = http.get_json(OPENSKY_URL, params=OPENSKY_BBOX, timeout=25)
+    seen = {}
+    for state in payload.get("states") or []:
+        if not isinstance(state, list) or len(state) < 17:
+            continue
+        hex_code = str(state[0] or "").lower()
+        lon, lat = schema.as_float(state[5]), schema.as_float(state[6])
+        altitude = schema.as_float(state[7])
+        if not hex_code or lon is None or lat is None or altitude is None or state[8] is True:
+            continue  # yerdeki veya konumu bilinmeyen kayıtlar haritaya girmez
+        contacted = schema.as_float(state[4]) or 0
+        seen_pos = max(0.0, datetime.now(timezone.utc).timestamp() - contacted)
+        seen[hex_code] = (seen_pos, {
+            "hex": hex_code,
+            "flight": str(state[1] or "").strip(),
+            "lat": lat,
+            "lon": lon,
+            "alt_baro": altitude,
+            "gs": schema.as_float(state[9]),
+            "track": schema.as_float(state[10]),
+            "squawk": state[14],
+            "seen_at": schema.iso(datetime.fromtimestamp(contacted, tz=timezone.utc))
+            if contacted else None,
+        })
+    return seen
+
+
+def collect() -> dict:
+    cached_at = schema.iso()
+    errors: list[str] = []
+    seen = _adsb_seen(errors)
+    source = "adsb.lol"
+    source_url = "https://adsb.lol/"
+
+    if not seen:
+        try:
+            seen = _opensky_seen()
+            source = "OpenSky"
+            source_url = "https://opensky-network.org/"
+        except Exception as exc:  # noqa: BLE001 - yedeğin de düşmesi normal hata yoludur
+            errors.append(f"OpenSky: {exc}")
 
     if not seen:
         raise RuntimeError("uçak verisi alınamadı: " + "; ".join(errors[:3]))
@@ -57,7 +106,7 @@ def collect() -> dict:
         lon = schema.as_float(aircraft.get("lon"))
         altitude = schema.as_float(aircraft.get("alt_baro"))
         if lat is None or lon is None or altitude is None:
-            continue  # yerdeki veya konumu bilinmeyen kayıtlar haritaya girmez
+            continue
         callsign = str(aircraft.get("flight") or "").strip() or None
         registration = str(aircraft.get("r") or "").strip() or None
         hex_code = str(aircraft.get("hex") or "").lower()
@@ -71,16 +120,16 @@ def collect() -> dict:
             "speed": schema.as_float(aircraft.get("gs")),
             "track": schema.as_float(aircraft.get("track")),
             "squawk": str(aircraft.get("squawk") or "").strip() or None,
-            "seen_at": schema.iso(now - timedelta(seconds=seen_pos)),
+            "seen_at": aircraft.get("seen_at") or schema.iso(now - timedelta(seconds=seen_pos)),
             "updated_at": cached_at,
-            "source": "adsb.lol",
-            "url": "https://globe.adsb.lol/",
+            "source": source,
+            "url": source_url,
         }))
 
     features.sort(key=lambda f: f["properties"]["callsign"] or "zzz")
     data = schema.collection(
         features,
-        source="adsb.lol",
+        source=source,
         cached_at=cached_at,
         note="15 dakikalık arşiv; tarayıcıda canlı çekim CORS nedeniyle kapalı",
         stale_seconds=1800,
@@ -91,6 +140,6 @@ def collect() -> dict:
     return {
         "data": data,
         "count": len(features),
-        "note": note,
-        "source_url": "https://adsb.lol/",
+        "note": note or (f"{source} yedeği kullanıldı" if source != "adsb.lol" else None),
+        "source_url": source_url,
     }
