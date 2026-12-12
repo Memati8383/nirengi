@@ -8,7 +8,7 @@ on:
     # atlar (GitHub yoğun saatlerde :00/:30 tetiklemelerini düşürebilir).
     # Not: yeni depolarda zamanlama ilk push'ta kaydolmayabilir; bu dosyadaki
     # her değişiklik zamanlamayı yeniden kaydeder.
-    - cron: "8,28,48 * * * *"
+    - cron: "9,29,49 * * * *"
   workflow_dispatch:
     inputs:
       force:
