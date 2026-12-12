@@ -2034,26 +2034,69 @@
   function bindMobile() {
     var button = $("layers-btn");
     var panel = $("layers-panel");
+    var closeButton = $("layers-close");
+    var mq = window.matchMedia("(max-width: 860px)");
 
-    function close() {
+    // Mobilde kapalı çekmece ekran dışında durur; klavye ve ekran okuyucu
+    // için tamamen devre dışı bırakılır. Masaüstünde panel her zaman açıktır.
+    function syncInert() {
+      var hidden = mq.matches && !panel.classList.contains("is-open");
+      if (hidden) {
+        panel.setAttribute("inert", "");
+        panel.setAttribute("aria-hidden", "true");
+      } else {
+        panel.removeAttribute("inert");
+        panel.removeAttribute("aria-hidden");
+      }
+    }
+
+    function close(returnFocus) {
+      var wasOpen = panel.classList.contains("is-open");
       panel.classList.remove("is-open");
       button.setAttribute("aria-expanded", "false");
+      syncInert();
+      if (wasOpen && returnFocus && mq.matches) button.focus();
+    }
+
+    function open() {
+      panel.classList.add("is-open");
+      button.setAttribute("aria-expanded", "true");
+      syncInert();
+      if (mq.matches) closeButton.focus();
     }
 
     button.addEventListener("click", function () {
-      var open = panel.classList.toggle("is-open");
-      button.setAttribute("aria-expanded", open ? "true" : "false");
+      if (panel.classList.contains("is-open")) close(true);
+      else open();
     });
-    $("layers-close").addEventListener("click", close);
-    state.map.on("click", function () {
-      if (window.innerWidth <= 860) close();
-    });
-    window.addEventListener("resize", function () {
-      if (window.innerWidth > 860) {
-        close();
-        setSheet(true);
+    closeButton.addEventListener("click", function () { close(true); });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && mq.matches && panel.classList.contains("is-open")) {
+        close(true);
       }
     });
+    // Mobilde çekmece kapalıyken "içeriğe geç" bağlantısı hedefe ulaşamaz;
+    // önce çekmeceyi aç, ardından bağlantının kendi odak davranışı çalışsın.
+    var skip = document.querySelector(".skip-link");
+    if (skip) {
+      skip.addEventListener("click", function () {
+        if (mq.matches && !panel.classList.contains("is-open")) open();
+      });
+    }
+    state.map.on("click", function () {
+      if (mq.matches) close(false);
+    });
+    window.addEventListener("resize", function () {
+      if (!mq.matches) {
+        close(false);
+        setSheet(true);
+      } else {
+        syncInert();
+      }
+    });
+    if (mq.addEventListener) mq.addEventListener("change", syncInert);
+    else if (mq.addListener) mq.addListener(syncInert);
+    syncInert();
   }
 
   /* ---------- başlangıç ---------- */
