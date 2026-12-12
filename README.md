@@ -44,7 +44,7 @@ Alt panelde ayrıca TCMB gösterge kurları ve günün Resmî Gazete fihristi bu
 
 ### Yerleşim dizini
 
-`docs/data/settlements/` altındaki statik dizin, 15 dakikalık toplayıcıdan ayrı üretilir:
+`docs/data/settlements/` altındaki statik dizin, 10 dakikalık toplayıcıdan ayrı üretilir:
 
 - **81 il**, **973 ilçe**, **50.462 mahalle/köy** kaydı.
 - Bunların **47.746'sı konumlu**; **2.716'sı** kaynakta temsil noktası olmadığı için yalnızca aramada görünür.
@@ -78,7 +78,7 @@ Ardından <http://127.0.0.1:8765/> adresini açın. Harita, katman paneli ve dep
 ## Nasıl çalışır
 
 ```text
-GitHub Actions (15 dakikada bir)
+GitHub Actions (10 dakikada bir)
         │
         ▼
 collector/  ──►  docs/data/*.json + manifest.json  ──►  commit  ──►  GitHub Pages
@@ -91,7 +91,7 @@ Tarayıcı  ◄─────────────────────�
         └── canlı uçlar: RainViewer kareleri, CelesTrak TLE
 ```
 
-Toplayıcı yalnızca Python standart kütüphanesini kullanır. Her kaynağın kendi `min_interval` değeri vardır; aynı uç nokta gereksiz yere yorulmaz. İsteklerde tanımlı bir `User-Agent`, 10 saniye zaman aşımı, üç deneme ve üstel geri çekilme uygulanır.
+Toplayıcı yalnızca Python standart kütüphanesini kullanır. Kaynaklar paralel toplanır (varsayılan 6 iş parçacığı), aynı sunucuya giden OSM sorguları ise sırayla çalışır. Her kaynağın kendi `min_interval` değeri vardır; aynı uç nokta gereksiz yere yorulmaz. İsteklerde tanımlı bir `User-Agent`, 10 saniye zaman aşımı, üç deneme ve üstel geri çekilme uygulanır. `400/401/403/404/429/503` yanıtları kalıcı ret veya kota sayılır ve yeniden denenmez. Üst üste düşen kaynaklar (ör. GitHub IP'sinden zaman aşımına uğrayan İBB uçları) 30 dakika boyunca atlanır, böylece her turda dakikalarca boşa beklenmez.
 
 Yerleşim dizini yılda birkaç kez değiştiği için ayrı bir aylık iş akışıyla üretilir. `scripts/build_settlements.py` resmî adları ve nüfusları TurkiyeAPI'den, temsil noktalarını `topografya/veri` deposundan, ilçe merkezlerini AEKHer'den alır.
 
@@ -204,15 +204,31 @@ node --check docs/settlements.js
 
 ## Otomasyon
 
-`.github/workflows/collect.yml` her 15 dakikada bir çalışır ve elle de tetiklenebilir:
+`.github/workflows/collect.yml` her 10 dakikada bir çalışır ve elle de tetiklenebilir:
 
 - `FORCE` girdisi bekleme sürelerini yok sayar.
+- Kaynaklar 6 iş parçacığıyla paralel toplanır; her kaynağın süresi manifestteki `duration_ms` alanına yazılır.
 - Tüm JSON dosyaları commit'ten önce doğrulanır.
 - Değişiklik varsa `chore(data): ...` mesajıyla `[skip ci]` olarak commit edilir.
+- Push reddedilirse iş akışı `origin/main` üzerine rebase edip üç kez yeniden dener.
 - Workflow içinde **hiçbir secret yoktur**; yalnızca `contents: write` izni kullanılır.
 - `nirengi-collect` eşzamanlılık grubunu kullanır; aynı anda ikinci bir veri push'u olmaz.
 
-GitHub cron'u pratikte gecikebilir. Bu yüzden arayüz "eski" etiketini gösterir ama son iyi veriyi asla gizlemez.
+GitHub cron'u pratikte gecikebilir ve yoğun saatlerde tetiklemeleri düşürebilir. Bu yüzden arayüz "eski" etiketini gösterir ama son iyi veriyi asla gizlemez.
+
+### Dış zamanlayıcı (isteğe bağlı)
+
+GitHub zamanlayıcısı güvenilir değilse, ücretsiz bir dış cron servisi aynı işi `repository_dispatch` ile tetikleyebilir. Token depoda tutulmaz; yalnızca dış servisin ayarında saklanır:
+
+```bash
+curl -X POST \
+  -H "Accept: application/vnd.github+json" \
+  -H "Authorization: Bearer <fine-grained PAT: Actions=write>" \
+  https://api.github.com/repos/Memati8383/nirengi/dispatches \
+  -d '{"event_type":"collect"}'
+```
+
+PAT yalnızca bu depo için `Actions: write` izniyle oluşturulmalı; klasik token kullanmayın. Dış tetikleme de `min_interval` kurallarına uyar, yani veri gereğinden sık çekilmez.
 
 `.github/workflows/geo.yml` her ayın 1'inde yerleşim dizinini yeniler:
 

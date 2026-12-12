@@ -49,7 +49,7 @@ def _satnogs() -> list[dict]:
 def collect() -> dict:
     source = "CelesTrak"
     try:
-        text = http.get_text(URL, params=PARAMS, timeout=20)
+        text = http.get_text(URL, params=PARAMS, timeout=20, retries=1)
         satellites = parse_tle(text)
         if not satellites:
             raise RuntimeError("TLE listesi boş")

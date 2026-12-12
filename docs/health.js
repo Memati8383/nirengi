@@ -88,6 +88,12 @@
     if (entry.last_error) {
       detail += '<div class="health-detail">Son hata: <code>' +
         escapeHtml(entry.last_error) + "</code></div>";
+      if (entry.last_error_at) {
+        detail += '<div class="health-detail">Son deneme: ' +
+          fmtAge(entry.last_error_at, now) + " önce" +
+          (entry.failures > 1 ? " · üst üste " + entry.failures + " hata" : "") +
+          "</div>";
+      }
     }
     if (entry.note) {
       detail += '<div class="health-detail">' + escapeHtml(entry.note) + "</div>";
@@ -105,7 +111,9 @@
         "</div>" + detail +
       "</div>" +
       '<div class="health-meta"><b>' + (entry.count != null ? entry.count : "—") +
-        "</b> kayıt<br>" + fmtAge(entry.last_success, now) + " önce</div>" +
+        "</b> kayıt<br>" + fmtAge(entry.last_success, now) + " önce" +
+        (entry.duration_ms ? "<br>" + Math.round(entry.duration_ms / 1000) + " sn" : "") +
+        "</div>" +
     "</div>";
   }
 

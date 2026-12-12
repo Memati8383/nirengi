@@ -1,6 +1,8 @@
 """HTTP yardımcıları: yeniden deneme, üstel geri çekilme, sıkıştırma, UA.
 
 Üçüncü parti bağımlılık yoktur; yalnızca standart kütüphane kullanılır.
+400/401/403/404/429/503 yanıtları kalıcı ret veya kota sayılır ve tekrar
+denenmez; sunucuyu yormamak için ilk hatada durulur.
 """
 from __future__ import annotations
 
@@ -75,6 +77,12 @@ def get(
             except Exception:  # noqa: BLE001
                 pass
             last_error = f"HTTP {exc.code} {detail}".strip()
+            # Kalıcı ret ya da kota sinyali: tekrar denemek kaynağı daha da
+            # kızdırır (CelesTrak gibi servisler IP'yi firewall'a alır).
+            if exc.code in (400, 401, 403, 404, 429, 503):
+                raise FetchError(
+                    f"{target} reddedildi (HTTP {exc.code}); yeniden denenmedi"
+                ) from exc
         except urllib.error.URLError as exc:
             last_error = f"ağ hatası: {exc.reason}"
         except (socket.timeout, TimeoutError):

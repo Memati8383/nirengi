@@ -10,11 +10,16 @@ karışmasın diye):
     python -m collector.main --force      # bekleme sürelerini yok say
     python -m collector.main --only afad,tcmb
     python -m collector.main --dry-run    # diske yazmadan dene
+    python -m collector.main --jobs 1     # kaynakları sırayla topla
 """
 from __future__ import annotations
 
 import argparse
 import json
+import os
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 from collector import schema
@@ -40,6 +45,21 @@ from collector.sources import (
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "docs" / "data"
 MANIFEST_PATH = DATA_DIR / "manifest.json"
+
+# Kaynaklar paralel toplanır; aynı grubu paylaşanlar (ör. Overpass uçları)
+# birbirini bekler, böylece tek bir sunucuya eşzamanlı yük binmez.
+DEFAULT_JOBS = 6
+_GROUP_LOCKS: dict[str, threading.Lock] = {}
+_GROUP_GUARD = threading.Lock()
+
+
+def _group_lock(name: str) -> threading.Lock:
+    with _GROUP_GUARD:
+        lock = _GROUP_LOCKS.get(name)
+        if lock is None:
+            lock = threading.Lock()
+            _GROUP_LOCKS[name] = lock
+        return lock
 
 # ---------------------------------------------------------------------------
 # Kaynak kayıtları.
@@ -110,6 +130,7 @@ SOURCE_SPECS: list[dict] = [
         "layer": "traffic",
         "collector": ibb_traffic.collect,
         "min_interval": 300,
+        "failure_cooldown": 1800,
         "stale_after": 3600,
         "url": "https://data.ibb.gov.tr/dataset/istanbul-trafik-indeksi",
         "license": "İBB açık veri",
@@ -121,6 +142,7 @@ SOURCE_SPECS: list[dict] = [
         "layer": "transit",
         "collector": istanbul_transit.collect,
         "min_interval": 86400,
+        "failure_cooldown": 1800,
         "stale_after": 259200,
         "url": "https://data.ibb.gov.tr/dataset/rayli-sistem-istasyon-noktalari-verisi",
         "license": "İBB açık veri",
@@ -210,6 +232,7 @@ SOURCE_SPECS: list[dict] = [
         "layer": "poi",
         "collector": osm.collect,
         "min_interval": 604800,
+        "group": "overpass",
         "stale_after": 1209600,
         "url": "https://www.openstreetmap.org/copyright",
         "license": "ODbL (OpenStreetMap)",
@@ -221,6 +244,7 @@ SOURCE_SPECS: list[dict] = [
         "layer": "emergency",
         "collector": osm.collect_emergency,
         "min_interval": 604800,
+        "group": "overpass",
         "stale_after": 1209600,
         "url": "https://www.openstreetmap.org/copyright",
         "license": "ODbL (OpenStreetMap)",
@@ -232,6 +256,7 @@ SOURCE_SPECS: list[dict] = [
         "layer": "transport",
         "collector": osm.collect_transport,
         "min_interval": 604800,
+        "group": "overpass",
         "stale_after": 1209600,
         "url": "https://www.openstreetmap.org/copyright",
         "license": "ODbL (OpenStreetMap)",
@@ -264,6 +289,8 @@ def build_entry(spec: dict, prev: dict) -> dict:
         "last_error": None,
         "last_error_at": None,
         "count": prev.get("count", 0),
+        "failures": int(prev.get("failures") or 0),
+        "duration_ms": prev.get("duration_ms"),
         "stale_after_seconds": spec.get("stale_after", 3600),
         "stale": True,
         "note": prev.get("note"),
@@ -287,7 +314,7 @@ def _parse_epoch(value: str | None) -> float:
         return 0.0
 
 
-def run_source(spec: dict, prev: dict, *, force: bool) -> tuple[dict, str]:
+def run_source(spec: dict, prev: dict, *, force: bool, dry_run: bool = False) -> tuple[dict, str]:
     """Tek kaynağı çalıştırır; manifest girdisi ve insan okur durum döner."""
     entry = build_entry(spec, prev)
 
@@ -310,31 +337,50 @@ def run_source(spec: dict, prev: dict, *, force: bool) -> tuple[dict, str]:
         if age < min_interval:
             return prev, f"beklemede ({int(age)}s / {min_interval}s)"
 
+    # Sürekli düşen kaynağı her turda yeniden denemek koşuyu uzatır ve
+    # kaynağı gereksiz yorar; kısa bir beklemeden sonra tekrar denenir.
+    cooldown = int(spec.get("failure_cooldown", 0))
+    if not force and cooldown and prev.get("last_error_at"):
+        age = schema.now_utc().timestamp() - _parse_epoch(prev["last_error_at"])
+        if age < cooldown:
+            return prev, f"beklemede (hata {int(age)}s / {cooldown}s)"
+
+    started = time.perf_counter()
+    lock = _group_lock(spec["group"]) if spec.get("group") else None
+    if lock:
+        lock.acquire()
     try:
         result = spec["collector"]()
         data = result.get("data")
         count = int(result.get("count") or schema.count_features(data))
         if count <= 0 and not spec.get("allow_empty"):
             raise RuntimeError("kaynak boş veri döndürdü")
-        if spec.get("file"):
+        if spec.get("file") and not dry_run:
             schema.write_json(DATA_DIR / spec["file"], data)
         entry.update({
             "last_success": schema.iso(),
             "last_error": None,
             "last_error_at": None,
             "count": count,
+            "failures": 0,
             "note": result.get("note") or None,
         })
         if result.get("source_url"):
             entry["url"] = result["source_url"]
+        entry["duration_ms"] = int((time.perf_counter() - started) * 1000)
         return finish_entry(entry), f"{count} kayıt"
     except Exception as exc:  # noqa: BLE001 - her hata manifest'e yazılır
         message = f"{type(exc).__name__}: {exc}"
         entry.update({
             "last_error": message[:400],
             "last_error_at": schema.iso(),
+            "failures": int(entry.get("failures") or 0) + 1,
+            "duration_ms": int((time.perf_counter() - started) * 1000),
         })
         return finish_entry(entry), f"HATA {message[:160]}"
+    finally:
+        if lock:
+            lock.release()
 
 
 def json_sources(value) -> str:
@@ -346,6 +392,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--only", help="virgülle ayrılmış kaynak kimlikleri")
     parser.add_argument("--force", action="store_true", help="min_interval beklemesini yok say")
     parser.add_argument("--dry-run", action="store_true", help="diske yazma")
+    parser.add_argument(
+        "--jobs",
+        type=int,
+        default=int(os.environ.get("NIRENGI_JOBS", DEFAULT_JOBS)),
+        help=f"eşzamanlı kaynak sayısı (varsayılan {DEFAULT_JOBS})",
+    )
     parser.add_argument("--list", action="store_true", help="kaynakları listele")
     args = parser.parse_args(argv)
 
@@ -369,11 +421,46 @@ def main(argv: list[str] | None = None) -> int:
     old_order = [s.get("id") for s in old_manifest.get("sources", []) if isinstance(s, dict)]
 
     new_entries: dict[str, dict] = {}
-    for spec in specs:
-        prev = old_entries.get(spec["id"], {})
-        entry, status = run_source(spec, prev, force=args.force)
+    spec_order = {spec["id"]: index for index, spec in enumerate(SOURCE_SPECS)}
+    started = time.perf_counter()
+    results: list[tuple[dict, tuple[dict, str]]] = []
+
+    if args.jobs <= 1 or len(specs) <= 1:
+        for spec in specs:
+            prev = old_entries.get(spec["id"], {})
+            results.append((spec, run_source(spec, prev, force=args.force, dry_run=args.dry_run)))
+    else:
+        with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+            futures = {
+                pool.submit(
+                    run_source,
+                    spec,
+                    old_entries.get(spec["id"], {}),
+                    force=args.force,
+                    dry_run=args.dry_run,
+                ): spec
+                for spec in specs
+            }
+            for future in as_completed(futures):
+                spec = futures[future]
+                try:
+                    results.append((spec, future.result()))
+                except Exception as exc:  # noqa: BLE001 - tek kaynak koşuyu düşürmesin
+                    entry = build_entry(spec, old_entries.get(spec["id"], {}))
+                    entry.update({
+                        "last_error": f"{type(exc).__name__}: {exc}"[:400],
+                        "last_error_at": schema.iso(),
+                    })
+                    results.append((spec, (finish_entry(entry), f"HATA {exc}")))
+
+    results.sort(key=lambda item: spec_order.get(item[0]["id"], 999))
+    for spec, (entry, status) in results:
         new_entries[spec["id"]] = entry
-        print(f"{spec['id']:<12} {status}")
+        skipped = status.startswith("beklemede") or status.startswith("atlandı")
+        took = entry.get("duration_ms") or 0
+        suffix = "" if skipped else f" [{took} ms]"
+        print(f"{spec['id']:<12} {status}{suffix}")
+    print(f"toplam: {len(results)} kaynak, {time.perf_counter() - started:.1f} s")
 
     # Kaynak listesinden çıkarılmış eski girdileri koru (veri kaybı olmasın).
     # --only ile kısmi çalıştırmada diğer kayıtlı kaynakların son durumu korunur.

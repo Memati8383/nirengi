@@ -89,9 +89,10 @@ Her popup, ilgili kaynağın adını ve mümkünse kaynak bağlantısını taş�
 
 - Tüm isteklerde tanımlı bir `User-Agent` ve iletişim bilgisi bulunur.
 - Varsayılan zaman aşımı 10 saniye; başarısız istekte üç deneme ve üstel geri çekilme uygulanır.
+- `400/401/403/404/429/503` yanıtları kalıcı ret veya kota sayılır ve **yeniden denenmez**; CelesTrak gibi servisler limit aşan IP'yi firewall'a aldığı için bu kural korunur.
 - Her kaynağın `min_interval` değeri vardır; aynı uç nokta gereğinden sık çağrılmaz.
-- Toplu ve ağır sorgular (OSM Overpass, uçak taraması) seyrek çalışır.
-- Kaynak çöktüğünde tekrar tekrar zorlanmaz; son iyi veri korunur ve manifest'e hata yazılır.
+- Toplu ve ağır sorgular (OSM Overpass, uçak taraması) seyrek çalışır; aynı gruptaki Overpass sorguları paralel değil sırayla gönderilir.
+- Kaynak çöktüğünde tekrar tekrar zorlanmaz; 30 dakikalık hata beklemesi uygulanır, son iyi veri korunur ve manifest'e hata yazılır.
 
 ## Kapsam dışı
 
