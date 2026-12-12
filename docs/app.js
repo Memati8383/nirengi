@@ -70,6 +70,23 @@
     state.toastTimer = setTimeout(function () { box.hidden = true; }, ms || 4200);
   }
 
+  function prefersReducedMotion() {
+    return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }
+
+  // Hareket azaltma açıksa uçuş animasyonu yerine doğrudan konuma atla.
+  function moveMap(options) {
+    if (!state.map) return;
+    if (prefersReducedMotion()) {
+      var target = {};
+      if (options.center) target.center = options.center;
+      if (options.zoom != null) target.zoom = options.zoom;
+      state.map.jumpTo(target);
+    } else {
+      state.map.flyTo(options);
+    }
+  }
+
   function sourceOf(id) {
     var sources = (state.manifest && state.manifest.sources) || [];
     for (var i = 0; i < sources.length; i++) {
@@ -687,6 +704,14 @@
     var radar = state.radar;
     if (!state.map.getSource("src-radar") || radar.frames.length < 2) return;
     stopRadarTimer();
+    // Hareket azaltma açıksa animasyon çalışmaz; en güncel kare sabit kalır.
+    if (prefersReducedMotion()) {
+      radar.index = radar.frames.length - 1;
+      try {
+        state.map.getSource("src-radar").setTiles([radarTileUrl(radar.frames[radar.index])]);
+      } catch (e) {}
+      return;
+    }
     radar.timer = setInterval(function () {
       var source = state.map.getSource("src-radar");
       if (!source || !radar.frames.length) return;
@@ -1353,7 +1378,7 @@
         if (layer.static) {
           loadStaticLayer(layer);
           if (layer.level === "unit" && state.map && state.map.getZoom() < UNITS_MIN_ZOOM) {
-            state.map.flyTo({ zoom: 10, duration: 900 });
+            moveMap({ zoom: 10, duration: 900 });
             toast("Mahalleler ve köyler " + UNITS_MIN_ZOOM + ". zoomdan sonra görünür.");
           }
         } else if (layer.file) {
@@ -1613,7 +1638,10 @@
     if (!panel) return;
     panel.classList.toggle("is-open", open);
     var toggle = $("sheet-toggle");
-    if (toggle) toggle.setAttribute("aria-expanded", open ? "true" : "false");
+    if (toggle) {
+      toggle.setAttribute("aria-expanded", open ? "true" : "false");
+      toggle.setAttribute("aria-label", open ? "Paneli kapat" : "Paneli aç");
+    }
   }
 
   function bindTabs() {
@@ -1711,7 +1739,7 @@
       button.addEventListener("click", function () {
         var feature = items[Number(button.getAttribute("data-quake"))];
         if (!feature) return;
-        state.map.flyTo({ center: feature.geometry.coordinates, zoom: 7.4, duration: 900 });
+        moveMap({ center: feature.geometry.coordinates, zoom: 7.4, duration: 900 });
         if (window.innerWidth <= 860) setSheet(false);
         setTimeout(function () {
           openPopup(layerOf("earthquakes"), feature);
@@ -1814,7 +1842,7 @@
     }
 
     var zoom = result.type === "p" ? 7.6 : result.type === "d" ? 10.2 : 12.6;
-    state.map.flyTo({ center: [result.lon, result.lat], zoom: zoom, duration: 1000 });
+    moveMap({ center: [result.lon, result.lat], zoom: zoom, duration: 1000 });
 
     setTimeout(function () {
       var fallback = {
@@ -2004,6 +2032,12 @@
     if (meta) {
       meta.setAttribute("content", state.theme === "dark" ? "#070c16" : "#edf1f7");
     }
+    var button = $("theme-btn");
+    if (button) {
+      var label = state.theme === "dark" ? "Açık temaya geç" : "Koyu temaya geç";
+      button.setAttribute("aria-label", label);
+      button.setAttribute("title", label);
+    }
   }
 
   function initTheme() {
@@ -2035,7 +2069,16 @@
     var button = $("layers-btn");
     var panel = $("layers-panel");
     var closeButton = $("layers-close");
+    var scrim = $("layers-scrim");
     var mq = window.matchMedia("(max-width: 860px)");
+
+    function syncLabel() {
+      var open = panel.classList.contains("is-open");
+      button.setAttribute(
+        "aria-label",
+        mq.matches ? (open ? "Katman panelini kapat" : "Katman panelini aç") : "Katman paneli"
+      );
+    }
 
     // Mobilde kapalı çekmece ekran dışında durur; klavye ve ekran okuyucu
     // için tamamen devre dışı bırakılır. Masaüstünde panel her zaman açıktır.
@@ -2048,12 +2091,22 @@
         panel.removeAttribute("inert");
         panel.removeAttribute("aria-hidden");
       }
+      // Mobilde çekmece, karartılmış arka planı olan geçici bir penceredir.
+      if (mq.matches) {
+        panel.setAttribute("role", "dialog");
+        panel.setAttribute("aria-modal", "true");
+      } else {
+        panel.removeAttribute("role");
+        panel.removeAttribute("aria-modal");
+      }
+      syncLabel();
     }
 
     function close(returnFocus) {
       var wasOpen = panel.classList.contains("is-open");
       panel.classList.remove("is-open");
       button.setAttribute("aria-expanded", "false");
+      if (scrim) scrim.hidden = true;
       syncInert();
       if (wasOpen && returnFocus && mq.matches) button.focus();
     }
@@ -2061,6 +2114,7 @@
     function open() {
       panel.classList.add("is-open");
       button.setAttribute("aria-expanded", "true");
+      if (scrim) scrim.hidden = false;
       syncInert();
       if (mq.matches) closeButton.focus();
     }
@@ -2070,9 +2124,36 @@
       else open();
     });
     closeButton.addEventListener("click", function () { close(true); });
+    if (scrim) scrim.addEventListener("click", function () { close(true); });
     document.addEventListener("keydown", function (event) {
       if (event.key === "Escape" && mq.matches && panel.classList.contains("is-open")) {
         close(true);
+        return;
+      }
+      // Açık çekmece kısa süreli bir odak bölgesidir; Tab arkasındaki
+      // arayüze kaçmaz. Kapanınca normal sıra geri gelir.
+      if (event.key === "Tab" && mq.matches && panel.classList.contains("is-open")) {
+        var nodes = panel.querySelectorAll(
+          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+        );
+        var items = Array.prototype.filter.call(nodes, function (node) {
+          return !node.disabled && node.offsetParent !== null;
+        });
+        if (!items.length) return;
+        var first = items[0];
+        var last = items[items.length - 1];
+        if (!panel.contains(document.activeElement)) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+          return;
+        }
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
       }
     });
     // Mobilde çekmece kapalıyken "içeriğe geç" bağlantısı hedefe ulaşamaz;

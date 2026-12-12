@@ -10,12 +10,19 @@
   <meta property="og:description" content="Deprem, hava, uçak, uydu, trafik, acil noktalar ve il/ilçe/mahalle dizinini tek haritada toplayan Türkiye açık veri panosu.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://memati8383.github.io/nirengi/">
+  <meta property="og:site_name" content="Nirengi">
+  <meta property="og:image" content="https://memati8383.github.io/nirengi/preview.png">
+  <meta property="og:image:width" content="1400">
+  <meta property="og:image:height" content="900">
+  <meta property="og:image:alt" content="Nirengi harita panosu: katman paneli, yerleşim araması ve veri panelleri açık.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://memati8383.github.io/nirengi/">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin>
   <link rel="preconnect" href="https://api.rainviewer.com" crossorigin>
   <link rel="preconnect" href="https://tilecache.rainviewer.com">
   <link rel="stylesheet" href="vendor/maplibre-gl.css?v=4.7.1">
-  <link rel="stylesheet" href="style.css?v=21">
+  <link rel="stylesheet" href="style.css?v=25">
 </head>
 <body>
   <a class="skip-link" href="#layer-list">Katman listesine geç</a>
@@ -26,7 +33,7 @@
     <div class="brand">
       <span class="brand-mark" aria-hidden="true">N</span>
       <div class="brand-text">
-        <h1>Nirengi</h1>
+        <h1 translate="no">Nirengi</h1>
         <small>Türkiye açık veri panosu</small>
       </div>
     </div>
@@ -34,9 +41,10 @@
     <div class="search">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4 4"/></svg>
       <input id="search-input" type="search" placeholder="İl, ilçe, mahalle, köy ara"
-             autocomplete="off" spellcheck="false" aria-label="İl, ilçe, mahalle veya köy ara"
+             autocomplete="off" spellcheck="false" inputmode="search" enterkeyhint="search"
+             aria-label="İl, ilçe, mahalle veya köy ara"
              role="combobox" aria-autocomplete="list" aria-controls="search-results"
-             aria-expanded="false">
+             aria-haspopup="listbox" aria-expanded="false">
       <div id="search-results" class="search-results" role="listbox"
            aria-label="Yerleşim arama sonuçları" hidden></div>
     </div>
@@ -58,6 +66,8 @@
     </div>
   </header>
 
+  <div id="layers-scrim" class="scrim" aria-hidden="true" hidden></div>
+
   <aside id="layers-panel" aria-label="Katmanlar">
     <div class="panel-head">
       <h2>Katmanlar</h2>
@@ -78,7 +88,7 @@
         <button class="tab" id="tab-btn-economy" role="tab" aria-selected="false" tabindex="-1" aria-controls="tab-economy" data-tab="economy" type="button">Ekonomi</button>
         <button class="tab" id="tab-btn-gazette" role="tab" aria-selected="false" tabindex="-1" aria-controls="tab-gazette" data-tab="gazette" type="button">Resmî Gazete</button>
       </div>
-      <button class="sheet-toggle" id="sheet-toggle" type="button" aria-label="Paneli aç/kapat"
+      <button class="sheet-toggle" id="sheet-toggle" type="button" aria-label="Paneli aç"
               aria-controls="bottom-panel" aria-expanded="false">▲</button>
     </div>
     <div class="tab-body">
@@ -119,9 +129,9 @@
 
   <script src="vendor/maplibre-gl.js?v=4.7.1"></script>
   <script src="vendor/satellite.min.js?v=5.0.0"></script>
-  <script src="layers.js?v=21"></script>
-  <script src="health.js?v=21"></script>
-  <script src="settlements.js?v=21"></script>
-  <script src="app.js?v=21"></script>
+  <script src="layers.js?v=25"></script>
+  <script src="health.js?v=25"></script>
+  <script src="settlements.js?v=25"></script>
+  <script src="app.js?v=25"></script>
 </body>
 </html>
