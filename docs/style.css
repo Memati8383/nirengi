@@ -677,11 +677,13 @@ html[data-theme="light"] #theme-btn .icon-moon { display: block; }
     border-right: 0;
     border-bottom: 0;
     font-size: 9px;
+    white-space: normal;
+    text-align: center;
     justify-content: center;
     padding: 3px 6px;
     padding-bottom: calc(3px + env(safe-area-inset-bottom, 0));
   }
-  #bottom-panel { bottom: 18px; }
+  #bottom-panel { bottom: 44px; }
   .modal { padding: 0; align-items: end; }
   .modal-card { max-height: 86vh; border-radius: 16px 16px 0 0; border-bottom: 0; }
   .health-meta { font-size: 10px; }
