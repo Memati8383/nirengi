@@ -1,7 +1,7 @@
 """NASA EONET: anahtarsız doğa olayları (yangın, volkan, fırtına, sel).
 
-Türkiye kutusuyla sınırlanır. FIRMS anahtar istediği için yangın tarafında
-olay bazlı, anahtarsız bir tamamlayıcıdır; piksel bazlı sıcak nokta değildir.
+Türkiye kutusuyla sınırlanır. Yangın bilgisi olay bazlıdır; piksel bazlı sıcak
+nokta listesi değildir.
 """
 from __future__ import annotations
 

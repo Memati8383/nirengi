@@ -1,8 +1,8 @@
 # Veri kaynakları, lisanslar ve atıflar
 
 Nirengi'de kullanılan tüm kaynaklar anahtarsız, ücretsiz ve kamuya açık uç noktalardır.
-Hiçbir anahtar tarayıcıya veya repoya yazılmaz. Anahtar gerektiren katmanlar (FIRMS, AIS)
-varsayılan olarak yoktur; anahtar tanımlanmadıkça listede görünmez.
+Anahtar, abonelik veya özel hesap isteyen kaynaklar projeye alınmaz; bu yüzden repoda ve
+Actions'ta hiçbir API secret'ı tutulmaz.
 
 ## Canlı katmanlar (tarayıcıdan)
 
@@ -39,12 +39,10 @@ varsayılan olarak yoktur; anahtar tanımlanmadıkça listede görünmez.
 > vermeyebiliyor. Bu durumda son iyi dosya korunur, `manifest.json` içinde `last_error` görünür ve
 > sağlık paneli "son hata" etiketi basar; diğer katmanlar etkilenmez.
 
-## Kullanılmayan / anahtar gerektiren kaynaklar
+## Kullanılmayan kaynaklar
 
 | Katman | Durum | Neden |
 | --- | --- | --- |
-| NASA FIRMS yangınlar | Kapalı | `MAP_KEY` zorunlu; anahtar yoksa katman gizlenir |
-| AISStream gemiler | Kapalı | API anahtarı zorunlu; anahtar yoksa katman gizlenir |
 | İETT canlı araç konumu | Kullanılmıyor | İBB servisi 2026-12 itibarıyla anahtar/abonelik istiyor ("Policy Falsified"); anahtarsız ilke gereği canlı araç konumu alınmaz. Yerine anahtarsız raylı sistem istasyon noktaları kullanılır. |
 | NASA GIBS termal döşemeler | Kullanılmıyor | Döşemeler EPSG:4326 üretiliyor; MapLibre vektör/raster akışında Türkiye için hizalı kullanılamıyor |
 | EFFIS yangın alanları | Kullanılmıyor | GeoJSON özellikleri boş dönüyor; güvenilir alan/şiddet bilgisi yok |

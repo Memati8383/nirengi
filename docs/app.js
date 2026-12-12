@@ -159,7 +159,7 @@
     if (!map || !state.styleReady) return;
     // Çizim sırası: alttan üste.
     var order = ["radar", "weather", "airquality", "sea", "flood", "poi", "transit", "izmir",
-      "planes", "emsc", "events", "firms", "ais", "satellites", "traffic", "earthquakes"];
+      "planes", "emsc", "events", "satellites", "traffic", "earthquakes"];
     order.forEach(function (id) {
       var layer = layerById(id);
       if (!layer) return;
@@ -559,30 +559,6 @@
       }];
     }
 
-    if (layer.kind === "fire") {
-      return [{
-        id: id + "-c", type: "circle", source: src, minzoom: 3.5,
-        paint: {
-          "circle-radius": 5,
-          "circle-color": "#ff7a45",
-          "circle-opacity": 0.85,
-          "circle-stroke-width": 1,
-          "circle-stroke-color": "rgba(255,122,69,0.35)"
-        }
-      }];
-    }
-
-    if (layer.kind === "ships") {
-      return [{
-        id: id + "-c", type: "circle", source: src, minzoom: 4,
-        paint: {
-          "circle-radius": 3.2,
-          "circle-color": "#38bdf8",
-          "circle-opacity": 0.8
-        }
-      }];
-    }
-
     return [];
   }
 
@@ -717,15 +693,6 @@
       row("7 günlük tepe", fmtNum(p.peak, 0) + " m³/s");
       row("Tepe tarihi", fmtDate(p.peak_date));
       row("Not", "Model tahmini; resmî uyarı değildir");
-    } else if (layer.kind === "fire") {
-      row("Parlaklık", fmtNum(p.brightness, 1));
-      row("Güven", U.escapeHtml(p.confidence || "—"));
-      row("Zaman", U.fmtTime(p.time || p.updated_at));
-    } else if (layer.kind === "ships") {
-      row("Ad", U.escapeHtml(p.name || "anonim"));
-      row("Hız", fmtNum(p.speed, 1) + " kn");
-      row("Rota", fmtNum(p.course, 0) + "°");
-      row("Zaman", U.fmtTime(p.updated_at));
     }
 
     var link = p.url
@@ -1095,8 +1062,6 @@
       var src = srcEntry(layer.sourceId);
       var meta = state.layerMeta[layer.id] || {};
       var data = state.data[layer.id];
-      // Anahtar gerektiren katmanlar veri yoksa listede hiç görünmez.
-      if (layer.keyGated && !data) return;
       // Kapalı katmanın verisi indirilmemiş olabilir; sayı manifestten okunur.
       var count = data
         ? (meta.count != null ? meta.count : countOf(layer, data))
@@ -1114,9 +1079,7 @@
       if (!active) stale = false;
 
       var badges = "";
-      if (layer.optional && !active) badges += '<span class="badge badge-off">' +
-        (layer.keyGated ? "anahtar yok" : "katman kapalı") + "</span>";
-      else if (!active && !hasData) badges += '<span class="badge badge-off">kapalı</span>';
+      if (!active && !hasData) badges += '<span class="badge badge-off">kapalı</span>';
       if (stale) badges += '<span class="badge badge-stale">eski</span>';
       if (layer.live) {
         // Uydu katmanı CelesTrak'a ulaşamazsa arşive düşer; rozet bunu söyler.

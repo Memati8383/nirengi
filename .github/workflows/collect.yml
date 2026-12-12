@@ -35,9 +35,6 @@ jobs:
 
       - name: Veriyi topla
         env:
-          # Opsiyonel katmanlar. Secret yoksa ilgili katman gizlenir, iş bozulmaz.
-          FIRMS_MAP_KEY: ${{ secrets.FIRMS_MAP_KEY }}
-          AISSTREAM_KEY: ${{ secrets.AISSTREAM_KEY }}
           FORCE: ${{ inputs.force == true && '--force' || '' }}
         run: python -m collector.main $FORCE
 

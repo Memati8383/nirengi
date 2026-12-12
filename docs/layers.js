@@ -35,8 +35,6 @@
     traffic: '<svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="3"/><circle cx="12" cy="8" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="16" r="1.4"/></svg>',
     transit: '<svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 10h14M9 21l1.5-4M15 21l-1.5-4"/><circle cx="9" cy="14" r=".6"/><circle cx="15" cy="14" r=".6"/></svg>',
     poi: '<svg viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Z"/><circle cx="12" cy="10" r="2.4"/></svg>',
-    fire: '<svg viewBox="0 0 24 24"><path d="M12 3c3 4 6 5.5 6 9.5A6 6 0 0 1 6 13c0-2 .8-3.5 2-5 .3 1.6 1 2.5 2 3 0-3 1-5 2-8Z"/></svg>',
-    ship: '<svg viewBox="0 0 24 24"><path d="M4 15h16l-2 5H6l-2-5Z"/><path d="M6 15V9h12v6M12 5v4"/></svg>',
     radar: '<svg viewBox="0 0 24 24"><path d="M12 12 4 6"/><path d="M12 12a8 8 0 1 0 8 8"/><path d="M12 12a4 4 0 1 1-4 4"/><circle cx="12" cy="12" r="1"/></svg>',
     alert: '<svg viewBox="0 0 24 24"><path d="M12 3 2 20h20L12 3Z"/><path d="M12 9v5M12 17h.01"/></svg>',
     wave: '<svg viewBox="0 0 24 24"><path d="M2 8c2 0 2 2 4 2s2-2 4-2 2 2 4 2 2-2 4-2 2 2 4 2M2 14c2 0 2 2 4 2s2-2 4-2 2 2 4 2 2-2 4-2 2 2 4 2"/></svg>',
@@ -127,18 +125,6 @@
       group: "sehir",
       kind: "poi", icon: "poi", color: "#fca5a5", defaultOn: false,
       staleAfter: 1209600, sourceName: "OpenStreetMap", archive: true
-    },
-    {
-      id: "firms", name: "Yangınlar (FIRMS)", sourceId: "firms", file: "firms.json",
-      group: "sehir",
-      kind: "fire", icon: "fire", color: "#ff7a45", defaultOn: false,
-      staleAfter: 21600, sourceName: "NASA FIRMS", archive: true, optional: true, keyGated: true
-    },
-    {
-      id: "ais", name: "Gemiler (AIS)", sourceId: "ais", file: "ais.json",
-      group: "sehir",
-      kind: "ships", icon: "ship", color: "#38bdf8", defaultOn: false,
-      staleAfter: 1800, sourceName: "AISStream", archive: true, optional: true, keyGated: true
     }
   ];
 

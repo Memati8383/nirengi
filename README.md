@@ -69,14 +69,14 @@ Nirengi bir kişi arama, plaka sorgulama veya hedef takip aracı değildir. Bile
 - Yasaklı askerî bölge koordinatı/görüntüsü; OSM'de `military=*` nesneleri filtrelenir.
 - Kazıma ile toplu veri çekme; yalnızca SOURCES.md'de listelenen uç noktalar, tanımlayıcı User-Agent,
   günde en fazla bir kez nazik istekler.
-- Kişisel veri içeren alanların yayını. Uçak/gemi katmanları anonim hareket düzeyinde kalır.
+- Kişisel veri içeren alanların yayını. Uçak katmanı anonim hareket düzeyinde kalır.
 
 ## Notlar
 
 - GitHub cron gecikir; `*/15` yazan iş pratikte 15-40 dakikada bir çalışır. Arayüz "son güncelleme"
   yaşını gösterir ve eşiği aşınca "eski veri" etiketi basar.
-- API anahtarı gerektiren katmanlar (FIRMS, AIS) varsayılan olarak kapalıdır; anahtar yoksa katman
-  listede görünmez, uygulama bozulmaz. Anahtarlar yalnızca GitHub Actions secret olarak kullanılır.
+- Hiçbir katman API anahtarı ya da abonelik istemez; anahtar veya özel hesap gerektiren kaynaklar
+  projeye alınmaz. Böylece tarayıcıda ve Actions'ta ek secret yönetimi gerekmez.
 - İBB uç noktaları (trafik indeksi, raylı sistem) GitHub Actions IP'lerinden zaman zaman yanıt
   vermeyebiliyor. Bu durumda son iyi veri korunur, sağlık paneli "son hata" gösterir; site çalışmaya
   devam eder. Yerel çalıştırma veya sonraki cron denemesi veriyi tazeler.
