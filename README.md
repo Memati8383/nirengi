@@ -213,7 +213,7 @@ node --check docs/settlements.js
 
 ## Otomasyon
 
-`.github/workflows/collect-data.yml` her 20 dakikada bir çalışır ve elle de tetiklenebilir:
+`.github/workflows/veri-toplama.yml` her 20 dakikada bir çalışır ve elle de tetiklenebilir:
 
 - `FORCE` girdisi bekleme sürelerini yok sayar.
 - Kaynaklar 6 iş parçacığıyla paralel toplanır; her kaynağın süresi manifestteki `duration_ms` alanına yazılır.
@@ -230,14 +230,14 @@ GitHub cron'u pratikte gecikebilir ve yoğun saatlerde tetiklemeleri düşürebi
 Bu depoda GitHub'ın `schedule` tetikleyicisi hiç ateşlenmedi: depo oluşturulduğundan beri 0 zamanlanmış koşu var, oysa `workflow_dispatch` sorunsuz çalışıyor. Doğrulananlar:
 
 - İş akışı `active`, varsayılan dal `main`, depo public, Actions servisi `operational`.
-- Zamanlama kaydı API ile devre dışı bırakılıp yeniden etkinleştirildi (kayıt tazelendi), iş akışı yeni bir dosya adıyla (`collect-data.yml`) yeniden tanımlandı.
+- Zamanlama kaydı API ile devre dışı bırakılıp yeniden etkinleştirildi (kayıt tazelendi), iş akışı yeni dosya adlarıyla yeniden tanımlandı.
 - YAML geçerli; aynı depoya eklenen 5 dakikalık bağımsız bir test iş akışı da hiç tetiklenmedi.
 
-Yani sorun cron ifadesinde değil, GitHub tarafındaki zamanlayıcı kaydında. Bu yüzden veri dış cron (`repository_dispatch`) ile veya elle (`Actions → veri-toplama → Run workflow`) yenilenir; site veri yaşını ve son koşu anını gösterir, son iyi veriyi silmez. GitHub Support'tan zamanlayıcının onarılması istenirse dış cron yedek olarak kalabilir.
+Yani sorun cron ifadesinde değil, GitHub tarafındaki zamanlayıcı kaydında. Proje yalnızca GitHub kullanacak şekilde kurgulandığı için dış servis bağımlılığı yok: veri, zamanlayıcı onarılana kadar elle (`Actions → veri-toplama → Run workflow`) yenilenir; site veri yaşını ve son koşu anını gösterir, son iyi veriyi silmez.
 
-### Dış zamanlayıcı (kurulu)
+### Dış zamanlayıcı (etkin değil)
 
-GitHub zamanlayıcısı bu depoda ateşlenmediği için ücretsiz cron-job.org işi kuruldu: **Nirengi veri toplama**, `8,28,48 * * * *` (Europe/Istanbul, yani her saat :08/:28/:48), `POST repository_dispatch` ile `event_type=collect`. Token depoda tutulmaz; yalnızca cron-job.org işinin `Authorization` başlığında saklanır.
+Deneme amacıyla ücretsiz bir dış cron servisi (cron-job.org) `repository_dispatch` ile bir süre kullanıldı, ancak proje yalnızca GitHub üzerinde kalacak şekilde bu bağımlılık kaldırıldı; açılan token da iptal edildi. Zamanlayıcı GitHub Support tarafından onarılırsa `schedule` yeniden devreye girer. İleride isteğe bağlı dış tetikleme gerekirse istek şu biçimdedir (token depoda tutulmaz):
 
 ```bash
 curl -X POST \
@@ -249,7 +249,7 @@ curl -X POST \
   -d '{"event_type":"collect"}'
 ```
 
-PAT yalnızca bu depo için `Contents: Read and write` izniyle oluşturulur (GitHub bu uç noktada `contents=write` bekler); klasik token kullanmayın. Token **12 Mart 2027**'de doluyor; süresi bitmeden aynı ayarlarla yenilenmeli, yoksa dış tetikleme sessizce durur ve site "toplayıcı durmuş olabilir" uyarısı verir. Dış tetikleme de `min_interval` kurallarına uyar, yani veri gereğinden sık çekilmez.
+PAT yalnızca bu depo için `Contents: Read and write` izniyle oluşturulur (GitHub bu uç noktada `contents=write` bekler); klasik token kullanılmaz. Dış tetikleme de `min_interval` kurallarına uyar, yani veri gereğinden sık çekilmez.
 
 `.github/workflows/geo.yml` her ayın 1'inde yerleşim dizinini yeniler:
 
@@ -346,7 +346,7 @@ git branch -M main
 git push --force origin main
 ```
 
-Bu işlem yalnızca geçmişi kısaltır; çalışma ağacı ve son veri değişmez. Daha da seyrek bir döngü istenirse `collect-data.yml` içindeki cron satırı `8,38 * * * *` yapılarak 30 dakikaya çıkarılabilir; büyüme yaklaşık üçte bir azalır.
+Bu işlem yalnızca geçmişi kısaltır; çalışma ağacı ve son veri değişmez. Daha da seyrek bir döngü istenirse `veri-toplama.yml` içindeki cron satırı `8,38 * * * *` yapılarak 30 dakikaya çıkarılabilir; büyüme yaklaşık üçte bir azalır.
 
 ## Katkı
 
