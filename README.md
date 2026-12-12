@@ -139,6 +139,7 @@ Dosyalar boyut için dizi biçiminde sıkıştırılmıştır; tarayıcı bunlar
 | `active` | Kaynak kullanımda mı |
 | `last_success`, `last_error`, `last_error_at` | Son başarılı çekim ve son hata |
 | `count` | Son başarılı kayıt sayısı |
+| `failures`, `duration_ms` | Üst üste hata sayısı ve son çekimin süresi |
 | `stale_after_seconds` | Bu yaştan sonra "eski" sayılır |
 | `stale`, `optional`, `note`, `url` | Hesaplanan durum, isteğe bağlılık, not, kaynak bağlantısı |
 
