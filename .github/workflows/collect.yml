@@ -5,6 +5,11 @@ on:
     # GitHub cron gecikir; pratikte 15-40 dakikada bir çalışır.
     - cron: "*/15 * * * *"
   workflow_dispatch:
+    inputs:
+      force:
+        description: "Yaş beklemeden tüm kaynakları çek"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -19,12 +24,12 @@ jobs:
     timeout-minutes: 12
     steps:
       - name: Depoyu al
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           fetch-depth: 1
 
       - name: Python kur
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
@@ -33,7 +38,8 @@ jobs:
           # Opsiyonel katmanlar. Secret yoksa ilgili katman gizlenir, iş bozulmaz.
           FIRMS_MAP_KEY: ${{ secrets.FIRMS_MAP_KEY }}
           AISSTREAM_KEY: ${{ secrets.AISSTREAM_KEY }}
-        run: python -m collector.main
+          FORCE: ${{ inputs.force == true && '--force' || '' }}
+        run: python -m collector.main $FORCE
 
       - name: JSON dosyalarını doğrula
         run: |
