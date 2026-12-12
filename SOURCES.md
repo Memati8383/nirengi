@@ -9,7 +9,7 @@ varsayılan olarak yoktur; anahtar tanımlanmadıkça listede görünmez.
 | Katman | Kaynak | Uç nokta | Lisans / atıf | Not |
 | --- | --- | --- | --- | --- |
 | Harita | OpenFreeMap | `https://tiles.openfreemap.org/styles/*` | OpenStreetMap verisi ODbL, OpenFreeMap ücretsiz | Anahtarsız vektör döşemeler |
-| Harita motoru | MapLibre GL JS | CDN (sabit sürüm) | BSD-3-Clause | |
+| Harita motoru | MapLibre GL JS | `docs/vendor/maplibre-gl.js` (sürüm 4.7.1) | BSD-3-Clause | Üçüncü taraf CDN yok; lisans `docs/vendor/LICENSE.maplibre.txt`. |
 | Uydular | CelesTrak | `https://celestrak.org/NORAD/elements/gp.php?GROUP=stations&FORMAT=tle` | CelesTrak, serbest kullanım; atıf: CelesTrak | Tarayıcı TLE'yi çeker, yörünge `satellite.js` (MIT) ile hesaplanır. CelesTrak erişilemezse arşivdeki TLE kullanılır. |
 | Yağış radarı | RainViewer | `https://api.rainviewer.com/public/weather-maps.json`, `https://tilecache.rainviewer.com/v2/radar/*` | RainViewer ücretsiz API; atıf: RainViewer | Tarayıcı son 2 saatin karelerini doğrudan çeker ve animasyon oynatır; arşiv yalnızca yedek ve sağlık içindir. |
 

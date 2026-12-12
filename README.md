@@ -41,7 +41,7 @@ python -m http.server 8000 -d docs
 # http://localhost:8000
 ```
 
-Build adımı yok. Harita kütüphanesi ve yörünge hesabı CDN'den sabit sürümle yüklenir.
+Build adımı yok. Harita kütüphanesi ve yörünge hesabı `docs/vendor/` altında sabit sürümle tutulur; site üçüncü taraf CDN'e bağımlı değildir. Sürümler ve lisanslar `docs/vendor/README.md` içinde listelenir.
 
 ## Kaynaklar ve lisanslar
 
