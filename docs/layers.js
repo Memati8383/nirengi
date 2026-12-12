@@ -46,84 +46,108 @@
   var LAYERS = [
     {
       id: "earthquakes", name: "Depremler", sourceId: "afad", file: "afad.json",
+      group: "afet",
       kind: "quakes", icon: "quake", color: "#ff6b6b", defaultOn: true,
-      staleAfter: 1800, sourceName: "AFAD", archive: true
+      staleAfter: 3600, sourceName: "AFAD", archive: true
     },
     {
       id: "weather", name: "Hava", sourceId: "weather", file: "weather.json",
+      group: "hava",
       kind: "weather", icon: "weather", color: "#6ea8ff", defaultOn: true,
       staleAfter: 10800, sourceName: "Open-Meteo", archive: true
     },
     {
       id: "airquality", name: "Hava kalitesi", sourceId: "airquality", file: "airquality.json",
+      group: "hava",
       kind: "air", icon: "air", color: "#4ade80", defaultOn: false,
       staleAfter: 10800, sourceName: "Open-Meteo Air Quality", archive: true
     },
     {
       id: "radar", name: "Yağış radarı", sourceId: "radar", file: "radar.json",
+      group: "hava",
       kind: "radar", icon: "radar", color: "#60a5fa", defaultOn: false,
       staleAfter: 3600, sourceName: "RainViewer", live: true
     },
     {
       id: "planes", name: "Uçaklar", sourceId: "planes", file: "planes.json",
+      group: "ulasim",
       kind: "planes", icon: "plane", color: "#7cc4ff", defaultOn: true,
       staleAfter: 3600, sourceName: "adsb.lol", archive: true
     },
     {
       id: "satellites", name: "Uydular", sourceId: "satellites", file: "satellites.json",
+      group: "ulasim",
       kind: "satellites", icon: "satellite", color: "#ffd166", defaultOn: true,
       staleAfter: 21600, sourceName: "CelesTrak", live: true
     },
     {
       id: "events", name: "Doğa olayları", sourceId: "eonet", file: "eonet.json",
+      group: "afet",
       kind: "events", icon: "alert", color: "#ff9f43", defaultOn: true,
       staleAfter: 10800, sourceName: "NASA EONET", archive: true
     },
     {
       id: "emsc", name: "Depremler (EMSC)", sourceId: "emsc", file: "emsc.json",
+      group: "afet",
       kind: "quakes", icon: "quake", color: "#f0a35e", defaultOn: false,
-      staleAfter: 1800, sourceName: "EMSC", archive: true
+      staleAfter: 3600, sourceName: "EMSC", archive: true
     },
     {
       id: "sea", name: "Deniz durumu", sourceId: "sea", file: "sea.json",
+      group: "hava",
       kind: "sea", icon: "wave", color: "#38bdf8", defaultOn: false,
       staleAfter: 10800, sourceName: "Open-Meteo Marine", archive: true
     },
     {
       id: "flood", name: "Nehir debisi", sourceId: "flood", file: "flood.json",
+      group: "hava",
       kind: "flood", icon: "drop", color: "#60a5fa", defaultOn: false,
       staleAfter: 43200, sourceName: "Open-Meteo Flood", archive: true
     },
     {
       id: "traffic", name: "İstanbul trafiği", sourceId: "ibb_traffic", file: "ibb_traffic.json",
+      group: "ulasim",
       kind: "traffic", icon: "traffic", color: "#ff9f43", defaultOn: false,
-      staleAfter: 1800, sourceName: "İBB", archive: true
+      staleAfter: 3600, sourceName: "İBB", archive: true
     },
     {
       id: "transit", name: "İstanbul raylı sistem", sourceId: "istanbul_transit", file: "istanbul_transit.json",
+      group: "ulasim",
       kind: "transit", icon: "transit", color: "#c084fc", defaultOn: false,
       staleAfter: 259200, sourceName: "İBB / Metro İstanbul", archive: true
     },
     {
       id: "izmir", name: "İzmir ulaşım", sourceId: "izmir", file: "izmir.json",
+      group: "ulasim",
       kind: "transit", icon: "transit", color: "#a78bfa", defaultOn: false,
       staleAfter: 172800, sourceName: "İzmir Açık Veri", archive: true
     },
     {
       id: "poi", name: "Hastaneler (OSM)", sourceId: "osm", file: "osm.json",
+      group: "sehir",
       kind: "poi", icon: "poi", color: "#fca5a5", defaultOn: false,
       staleAfter: 1209600, sourceName: "OpenStreetMap", archive: true
     },
     {
       id: "firms", name: "Yangınlar (FIRMS)", sourceId: "firms", file: "firms.json",
+      group: "sehir",
       kind: "fire", icon: "fire", color: "#ff7a45", defaultOn: false,
       staleAfter: 21600, sourceName: "NASA FIRMS", archive: true, optional: true, keyGated: true
     },
     {
       id: "ais", name: "Gemiler (AIS)", sourceId: "ais", file: "ais.json",
+      group: "sehir",
       kind: "ships", icon: "ship", color: "#38bdf8", defaultOn: false,
       staleAfter: 1800, sourceName: "AISStream", archive: true, optional: true, keyGated: true
     }
+  ];
+
+  // Panelde katmanları taranabilir gruplara ayırır. Sıra ekranda görünen sıradır.
+  var GROUPS = [
+    { id: "afet", name: "Deprem ve afet" },
+    { id: "hava", name: "Hava ve deniz" },
+    { id: "ulasim", name: "Ulaşım ve gökyüzü" },
+    { id: "sehir", name: "Şehir ve acil" }
   ];
 
   // Manifest'te görünen ama haritaya çizilmeyen kaynaklar (alt panel / sağlık).
@@ -152,6 +176,7 @@
   window.NIRENGI = {
     MAP_STYLES: MAP_STYLES,
     LAYERS: LAYERS,
+    GROUPS: GROUPS,
     SIDE_SOURCES: SIDE_SOURCES,
     FALLBACK_PROVINCES: FALLBACK_PROVINCES,
     ICONS: ICONS,

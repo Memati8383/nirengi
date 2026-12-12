@@ -33,6 +33,18 @@ veri toplama işi GitHub Actions içinde ücretsiz dakikalarla döner. Aylık ma
 collect.yml (cron */15) -> collector/ (Python, sıfır bağımlılık) -> docs/data/*.json -> Pages -> tarayıcı
 ```
 
+## Arayüz
+
+- Katman paneli dört gruba ayrılır (deprem ve afet, hava ve deniz, ulaşım ve gökyüzü, şehir ve acil).
+  Grup başlıkları kaydırma sırasında sabit kalır; her başlıkta "açık / toplam" sayacı vardır.
+- Radar açıldığında rengin anlamını söyleyen bir ölçek ve son karenin saati görünür.
+- Tema koyu/açık olarak değişir ve `localStorage` ile hatırlanır; harita stili de temayla birlikte değişir.
+- Tipografi ve boşluklar `style.css` başındaki `--fs-*` ve `--space-*` değişkenlerinden gelir. Yeni ölçü
+  uydurmak yerine bu ölçekten seçilir.
+- Klavye: katman listesi onay kutularıyla gezilir; liste yenilense de odak aynı satırda kalır. Sekmeler
+  ok tuşlarıyla dolaşılır, sağlık penceresi odağı içeride tutar ve `Esc` ile kapanır.
+- Hareket tercihi `prefers-reduced-motion` ile kısıtlanır; tüm metinler klavye odağında belirgin halka alır.
+
 ## Kurulum (yerel)
 
 ```bash

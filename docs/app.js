@@ -1057,11 +1057,39 @@
 
   /* ---------- panel ---------- */
 
+  function radarLegendHtml() {
+    // Radarı açan kişiye rengin ne anlama geldiğini söyler; kare saati sabittir,
+    // animasyon ilerledikçe panelin yeniden çizilmesine gerek kalmaz.
+    var frames = state.radar.frames || [];
+    var last = frames.length ? frames[frames.length - 1] : null;
+    var stamp = "";
+    if (last && isFinite(last.time)) {
+      var ms = last.time > 1e11 ? last.time : last.time * 1000;
+      var d = new Date(ms);
+      if (isFinite(d.getTime())) {
+        stamp = d.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+      }
+    }
+    return '<div class="radar-legend">' +
+      '<div class="radar-legend-head"><span>Yağış şiddeti</span>' +
+      (stamp ? '<span class="radar-legend-stamp">son kare ' + U.escapeHtml(stamp) + "</span>" : "") +
+      "</div>" +
+      '<div class="radar-scale" role="img" aria-label="Renk ölçeği: maviden kırmızıya doğru artan yağış şiddeti"></div>' +
+      '<div class="radar-legend-foot"><span>hafif</span><span>şiddetli</span></div>' +
+      "</div>";
+  }
+
   function renderLayerPanel() {
     var list = el("layer-list");
     if (!list) return;
     var now = Date.now();
-    var html = "";
+    // Yeniden çizim odağı gövdeye düşürmesin; aynı katman satırına geri verilir.
+    var focusId = null;
+    var act = document.activeElement;
+    var actRow = act && act.closest ? act.closest(".layer-row") : null;
+    if (actRow && list.contains(actRow)) focusId = actRow.getAttribute("data-layer");
+    var buckets = {};
+    var seenOrder = [];
 
     CFG.LAYERS.forEach(function (layer) {
       var src = srcEntry(layer.sourceId);
@@ -1098,24 +1126,60 @@
       if (layer.archive && active) badges += '<span class="badge badge-archive">arşiv</span>';
 
       var metaText = count
-        ? count + " kayıt · " + (lastIso ? U.fmtAge(lastIso, now) + " önce" : "zaman yok")
+        ? count + " kayıt · " + (lastIso ? U.fmtAge(lastIso, now) + " önce" : "saat bilinmiyor")
         : (hasData ? "0 kayıt" : (active ? "veri bekleniyor" : "veri yok"));
 
-      html += '<label class="layer-row ' + (enabled && active ? "is-on" : "is-off") +
+      var row = '<label class="layer-row ' + (enabled && active ? "is-on" : "is-off") +
         (stale ? " is-stale" : "") + (active ? "" : " is-disabled") + '"' +
         ' data-layer="' + layer.id + '">' +
         '<input type="checkbox" ' + (enabled && active ? "checked" : "") +
         (active ? "" : " disabled") + ' aria-label="' + U.escapeHtml(layer.name) + ' katmanı">' +
         '<span class="layer-icon" style="color:' + layer.color + '">' + CFG.ICONS[layer.icon] + "</span>" +
         '<span class="layer-main">' +
-          '<span class="layer-name">' + U.escapeHtml(layer.name) + badges + "</span>" +
+          '<span class="layer-name"><span class="layer-title">' + U.escapeHtml(layer.name) + "</span>" + badges + "</span>" +
           '<span class="layer-meta"><span class="layer-age">' + metaText + "</span></span>" +
         "</span>" +
         '<span class="layer-switch" aria-hidden="true"></span>' +
         "</label>";
+
+      if (layer.id === "radar" && enabled && state.radar.frames.length) row += radarLegendHtml();
+
+      var gid = layer.group || "diger";
+      if (!buckets[gid]) { buckets[gid] = []; seenOrder.push(gid); }
+      buckets[gid].push({ active: active, enabled: enabled, html: row });
+    });
+
+    // Gruplar sırayla çizilir; boş grup hiç görünmez.
+    function groupHtml(id, name, items) {
+      var on = 0;
+      items.forEach(function (it) { if (it.enabled && it.active) on++; });
+      var body = "";
+      items.forEach(function (it) { body += it.html; });
+      return '<div class="layer-group" role="group" aria-labelledby="grp-' + id + '">' +
+        '<h3 class="layer-group-head" id="grp-' + id + '">' +
+          "<span>" + U.escapeHtml(name) + "</span>" +
+          '<span class="layer-group-count" aria-label="' + on + " / " + items.length + ' katman açık">' +
+            on + "/" + items.length + "</span>" +
+        "</h3>" + body + "</div>";
+    }
+
+    var html = "";
+    var placed = {};
+    (CFG.GROUPS || []).forEach(function (g) {
+      placed[g.id] = true;
+      var items = buckets[g.id];
+      if (items && items.length) html += groupHtml(g.id, g.name, items);
+    });
+    seenOrder.forEach(function (id) {
+      if (placed[id]) return;
+      html += groupHtml(id, "Diğer", buckets[id]);
     });
 
     list.innerHTML = html;
+    if (focusId) {
+      var again = list.querySelector('.layer-row[data-layer="' + focusId + '"] input');
+      if (again) again.focus({ preventScroll: true });
+    }
     el("manifest-age").textContent = state.manifestAt ? "manifest " + U.fmtAge(new Date(state.manifestAt).toISOString()) + " önce" : "";
   }
 
@@ -1229,7 +1293,7 @@
     tabs.forEach(function (tab) {
       tab.addEventListener("click", function () {
         activate(tab, false);
-        if (window.innerWidth <= 860) el("bottom-panel").classList.add("is-open");
+        if (window.innerWidth <= 860) setSheet(true);
       });
       tab.addEventListener("keydown", function (e) {
         var index = tabs.indexOf(tab);
@@ -1241,14 +1305,20 @@
         if (next < 0) return;
         e.preventDefault();
         activate(tabs[next], true);
-        if (window.innerWidth <= 860) el("bottom-panel").classList.add("is-open");
+        if (window.innerWidth <= 860) setSheet(true);
       });
     });
 
     activate(document.querySelector(".tab.is-active") || tabs[0], false);
 
+    function setSheet(open) {
+      el("bottom-panel").classList.toggle("is-open", open);
+      var btn = el("sheet-toggle");
+      if (btn) btn.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+
     el("sheet-toggle").addEventListener("click", function () {
-      el("bottom-panel").classList.toggle("is-open");
+      setSheet(!el("bottom-panel").classList.contains("is-open"));
     });
   }
 
