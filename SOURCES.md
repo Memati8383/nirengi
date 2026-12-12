@@ -19,9 +19,26 @@ Nirengi'deki her veri anahtarsız ve ücretsiz erişilebilen bir kaynaktan gelir
 | İstanbul trafiği | İBB | `api.ibb.gov.tr/tkmservices/...` | İBB Açık Veri; atıf | 5 dk | 1 sa |
 | İstanbul raylı sistem | İBB | `data.ibb.gov.tr` | İBB Açık Veri; atıf | 24 sa | 3 gün |
 | İzmir ulaşım | İzmir Açık Veri | `acikveri.bizizmir.com` | İzmir Açık Veri; atıf | 6 sa | 2 gün |
-| Hastaneler | OpenStreetMap | `overpass-api.de/api/interpreter` | ODbL 1.0; © OpenStreetMap katkıcıları | 7 gün | 14 gün |
+| Hastaneler | OpenStreetMap | `overpass-api.de/api/interpreter` | ODbL 1.0; © OpenStreetMap katkıcıları; Türkiye sınırı | 7 gün | 14 gün |
+| Acil noktalar | OpenStreetMap | `overpass-api.de/api/interpreter` | ODbL 1.0; itfaiye, polis, ambulans; Türkiye sınırı | 7 gün | 14 gün |
+| Ulaşım tesisleri | OpenStreetMap | `overpass-api.de/api/interpreter` | ODbL 1.0; havalimanı, tren, otogar, iskele; Türkiye sınırı | 7 gün | 14 gün |
 
 Uçak konumları tarayıcıda doğrudan çekilemediği için (CORS) GitHub Actions içinde toplanır ve arşiv olarak sunulur. Uydu TLE'leri hem arşivden hem de tarayıcıdan canlı olarak alınabilir; konumlar `satellite.js` ile istemcide hesaplanır.
+
+Overpass sorguları önce `overpass-api.de` üzerinde denenir; 502 veya boş yanıt durumunda `overpass.kumi.systems` ve `overpass.private.coffee` yedeklerine geçilir. Ağır sorgular parçalara bölünür ve kaynak 7 günde birden sık çağrılmaz.
+
+## Yerleşim dizini
+
+Yerleşim verisi 15 dakikalık toplayıcıdan ayrı, aylık `geo.yml` iş akışıyla üretilir. Çıktı `docs/data/settlements/` altındadır ve site tarafından doğrudan okunur.
+
+| Veri | Kaynak | Uç nokta / dosya | Lisans / koşul | Güncelleme |
+| --- | --- | --- | --- | --- |
+| İl ve ilçe adları, nüfuslar | TurkiyeAPI v2 | `api.turkiyeapi.dev/v2/datasets/` | MIT; atıf: TurkiyeAPI | Aylık |
+| Mahalle ve köy adları, nüfuslar | TurkiyeAPI v2 (TÜİK ADNKS 2025) | `neighborhoods.json`, `villages.json` | MIT; veri TÜİK ADNKS 2025 | Aylık |
+| Mahalle/köy temsil noktaları | topografya/veri | `github.com/topografya/veri` `yayin` dalı | Veri ODbL 1.0; betikler MIT | Aylık |
+| İlçe merkez koordinatları | AEKHer/il-ilce-koordinat | `cities.json` | MIT | Aylık |
+
+`topografya/veri` temsil noktaları OpenStreetMap verisinden üretilir; bu nedenle yerleşim noktalarında © OpenStreetMap katkıcıları atfı ve ODbL koşulları geçerlidir. Nüfuslar TÜİK ADNKS 2025 verisini yansıtır. 2.716 mahalle/köy kaynağında temsil noktası yoktur; bunlar haritada çizilmez, aramada adla görünür.
 
 ## Alt panel kaynakları
 
@@ -51,7 +68,10 @@ USGS verisi ABD hükümeti çalışması olarak public domain'dir. OpenSky anoni
 | MapLibre GL JS | 4.7.1 | BSD-3-Clause | `docs/vendor/` içinde yerel |
 | satellite.js | 5.0.0 | MIT | `docs/vendor/` içinde yerel |
 | OpenFreeMap — `dark` / `positron` | güncel | Stil: açık; veri: OSM ODbL | Anahtarsız vektör döşemeler |
-| OpenStreetMap verisi | — | ODbL 1.0 | Harita zemini ve hastane katmanı |
+| OpenStreetMap verisi | — | ODbL 1.0 | Harita zemini, hastane/acil/ulaşım noktaları ve yerleşim temsil noktaları |
+| TurkiyeAPI v2 | — | MIT | İl, ilçe, mahalle ve köy adları/nüfusları |
+| topografya/veri | — | Veri ODbL 1.0, betik MIT | Mahalle/köy temsil noktaları |
+| AEKHer/il-ilce-koordinat | — | MIT | İlçe merkez koordinatları |
 | RainViewer döşemeleri | güncel | RainViewer koşulları | `tilecache.rainviewer.com` |
 | Noto Sans glifleri | — | SIL OFL 1.1 | OpenFreeMap üzerinden |
 
@@ -61,7 +81,7 @@ Harita stilleri ve glifler CDN'den değil, doğrudan OpenFreeMap'ten gelir. MapL
 
 Sitenin alt sağ köşesindeki atıf satırı şu kaynakları gösterir:
 
-> © OpenStreetMap katkıcıları · OpenFreeMap · MapLibre · AFAD · USGS · EMSC · adsb.lol · OpenSky · CelesTrak · SatNOGS · NASA EONET · RainViewer · Open-Meteo · İBB / Metro İstanbul · TCMB · Resmî Gazete · İzmir Açık Veri
+> © OpenStreetMap katkıcıları · OpenFreeMap · MapLibre · AFAD · USGS · EMSC · adsb.lol · OpenSky · CelesTrak · SatNOGS · NASA EONET · RainViewer · Open-Meteo · İBB / Metro İstanbul · TCMB · Resmî Gazete · İzmir Açık Veri · TurkiyeAPI · TÜİK · topografya/veri · AEKHer
 
 Her popup, ilgili kaynağın adını ve mümkünse kaynak bağlantısını taşır. `manifest.json` içindeki `license` ve `url` alanları da kaynak koşullarını makine okunur biçimde korur.
 

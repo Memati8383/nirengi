@@ -1,0 +1,52 @@
+name: yerlesim-dizini
+
+on:
+  schedule:
+    # Ayda bir; yerleşim adları ve nüfuslar yılda birkaç kez değişir.
+    - cron: "0 4 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  # Veri toplayıcıyla aynı kuyruk: iki iş akışı aynı anda push etmesin.
+  group: nirengi-collect
+  cancel-in-progress: false
+
+jobs:
+  settlements:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Depoyu al
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 1
+
+      - name: Python kur
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+
+      - name: Yerleşim dizinini üret
+        run: python scripts/build_settlements.py --cache "$RUNNER_TEMP/nirengi-yerlesim"
+
+      - name: JSON dosyalarını doğrula
+        run: |
+          for f in docs/data/settlements/*.json docs/data/settlements/units/*.json; do
+            python -m json.tool "$f" > /dev/null || { echo "bozuk JSON: $f"; exit 1; }
+          done
+          echo "yerleşim JSON dosyaları geçerli"
+
+      - name: Değişikliği commit et
+        run: |
+          git config user.name "nirengi-bot"
+          git config user.email "nirengi-bot@users.noreply.github.com"
+          git add docs/data/settlements
+          if git diff --cached --quiet; then
+            echo "değişiklik yok"
+            exit 0
+          fi
+          git commit -m "chore(data): yerleşim dizini güncellemesi [skip ci]"
+          git push

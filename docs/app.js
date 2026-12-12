@@ -10,19 +10,23 @@
   var CFG = window.NIRENGI;
   var U = window.NIRENGI_UTIL;
   var HEALTH = window.NIRENGI_HEALTH;
+  var SET = window.NIRENGI_SETTLEMENTS;
 
   var DATA_DIR = "data/";
   var TZ = "Europe/Istanbul";
   var STORE_LAYERS = "nirengi-layers";
   var STORE_THEME = "nirengi-theme";
   var REFRESH_MS = 60000;
+  var UNITS_MIN_ZOOM = 9;
+  var UNITS_MAX_PROVINCES = 12;
 
   // Alt panelin ilk sekmesi deprem listesidir; katman kapalı olsa da bu veri yüklenir.
   var DOCK_LAYERS = ["earthquakes"];
 
   var DRAW_ORDER = [
-    "radar", "weather", "airquality", "sea", "flood", "poi", "transit", "izmir",
-    "planes", "emsc", "events", "satellites", "traffic", "earthquakes"
+    "provinces", "districts", "units",
+    "radar", "weather", "airquality", "sea", "flood", "poi", "emergency", "transport",
+    "transit", "izmir", "planes", "emsc", "events", "satellites", "traffic", "earthquakes"
   ];
 
   var state = {
@@ -39,6 +43,9 @@
     booted: false,
     styleReady: false,
     toastTimer: null,
+    loading: {},
+    unitToken: 0,
+    unitsTimer: null,
     radar: { frames: [], index: 0, timer: null, host: null, mode: null, token: 0 },
     sat: { records: [], timer: null, mode: null }
   };
@@ -133,6 +140,10 @@
     map.on("load", onStyleReady);
     map.on("style.load", onStyleReady);
     map.on("click", onMapClick);
+    map.on("moveend", function () {
+      clearTimeout(state.unitsTimer);
+      state.unitsTimer = setTimeout(refreshUnits, 350);
+    });
     map.on("mousemove", onHover);
   }
 
@@ -141,6 +152,7 @@
     ensurePlaneIcon();
     renderAllLayers();
     updateSatellitePositions();
+    if (state.enabled.units) refreshUnits();
   }
 
   function mapFont() {
@@ -474,7 +486,124 @@
       }];
     }
 
+    if (layer.kind === "facility") {
+      return [{
+        id: id + "-c", type: "circle", source: source, minzoom: 6,
+        paint: {
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 6, 3, 10, 5.5, 13, 8],
+          "circle-color": colorMatch(layer.colors, "#94a3b8"),
+          "circle-opacity": 0.92,
+          "circle-stroke-width": 1.2,
+          "circle-stroke-color": "rgba(5,10,20,0.7)"
+        }
+      }, {
+        id: id + "-t", type: "symbol", source: source, minzoom: 11,
+        layout: {
+          "text-field": ["coalesce", ["get", "name"], ""],
+          "text-font": font,
+          "text-size": 10,
+          "text-offset": [0, 1.2],
+          "text-anchor": "top"
+        },
+        paint: {
+          "text-color": "#dbeafe",
+          "text-halo-color": "rgba(5,10,20,0.92)",
+          "text-halo-width": 1.1
+        }
+      }];
+    }
+
+    if (layer.kind === "admin") {
+      if (layer.level === "province") {
+        return [{
+          id: id + "-c", type: "circle", source: source, minzoom: 3.4,
+          paint: {
+            "circle-radius": ["interpolate", ["linear"], ["zoom"], 4, 3.2, 7, 6.5],
+            "circle-color": "#93c5fd",
+            "circle-opacity": 0.9,
+            "circle-stroke-width": 1.2,
+            "circle-stroke-color": "rgba(5,10,20,0.75)"
+          }
+        }, {
+          id: id + "-t", type: "symbol", source: source, minzoom: 4.4, maxzoom: 8.4,
+          layout: {
+            "text-field": ["get", "name"],
+            "text-font": font,
+            "text-size": ["interpolate", ["linear"], ["zoom"], 4.5, 10, 7, 13],
+            "text-offset": [0, 1.15],
+            "text-anchor": "top"
+          },
+          paint: {
+            "text-color": "#dbeafe",
+            "text-halo-color": "rgba(5,10,20,0.92)",
+            "text-halo-width": 1.2
+          }
+        }];
+      }
+      if (layer.level === "district") {
+        return [{
+          id: id + "-c", type: "circle", source: source, minzoom: 5.8,
+          paint: {
+            "circle-radius": ["interpolate", ["linear"], ["zoom"], 6, 2.4, 9, 4.2],
+            "circle-color": "#7dd3fc",
+            "circle-opacity": 0.88,
+            "circle-stroke-width": 1,
+            "circle-stroke-color": "rgba(5,10,20,0.65)"
+          }
+        }, {
+          id: id + "-t", type: "symbol", source: source, minzoom: 7.3, maxzoom: 10.4,
+          layout: {
+            "text-field": ["get", "name"],
+            "text-font": font,
+            "text-size": ["interpolate", ["linear"], ["zoom"], 7.3, 9, 9.5, 11.5],
+            "text-offset": [0, 1.1],
+            "text-anchor": "top"
+          },
+          paint: {
+            "text-color": "#d7f0ff",
+            "text-halo-color": "rgba(5,10,20,0.92)",
+            "text-halo-width": 1.1
+          }
+        }];
+      }
+      return [{
+        id: id + "-c", type: "circle", source: source, minzoom: 8.8,
+        paint: {
+          "circle-radius": ["interpolate", ["linear"],
+            ["coalesce", ["get", "population"], 0],
+            0, 2.2, 1000, 3.2, 10000, 5.2, 100000, 7.5],
+          "circle-color": ["match", ["get", "kind"], "m", "#fbbf24", "k", "#86efac", "#fbbf24"],
+          "circle-opacity": 0.82,
+          "circle-stroke-width": 0.8,
+          "circle-stroke-color": "rgba(5,10,20,0.65)"
+        }
+      }, {
+        id: id + "-t", type: "symbol", source: source, minzoom: 11.2,
+        layout: {
+          "text-field": ["get", "name"],
+          "text-font": font,
+          "text-size": ["interpolate", ["linear"], ["zoom"], 11.2, 9, 13, 11],
+          "text-offset": [0, 1],
+          "text-anchor": "top"
+        },
+        paint: {
+          "text-color": "#fff3cd",
+          "text-halo-color": "rgba(5,10,20,0.92)",
+          "text-halo-width": 1
+        }
+      }];
+    }
+
     return [];
+  }
+
+  function colorMatch(colors, fallback) {
+    var expr = ["match", ["get", "kind"]];
+    Object.keys(colors || {}).forEach(function (key) {
+      expr.push(key, colors[key]);
+    });
+    expr.push(fallback);
+    return expr;
   }
 
   function ensurePlaneIcon() {
@@ -834,13 +963,121 @@
   }
 
   function afterLoad(layer, json) {
-    if (layer.id === "weather") fillProvinceList(json);
     if (layer.id === "satellites") hydrateSatellites(json);
     if (layer.id === "radar") radarFromArchive(json);
     if (layer.id === "earthquakes" || layer.id === "tcmb" || layer.id === "gazete") renderTabs();
   }
 
+  function loadStaticLayer(layer) {
+    if (!SET) {
+      state.errors["data:" + layer.id] = "yerleşim dizini yüklenemedi";
+      return Promise.resolve();
+    }
+    if (layer.level === "unit") {
+      refreshUnits();
+      return Promise.resolve();
+    }
+    if (state.loading[layer.id]) return state.loading[layer.id];
+    var promise = SET.ensureCore()
+      .then(function () { return SET.featuresFor(layer.level); })
+      .then(function (collection) {
+        state.data[layer.id] = collection;
+        state.meta[layer.id] = { loadedAt: Date.now(), count: collection.features.length };
+        delete state.errors["data:" + layer.id];
+        requestRender();
+        renderLayerPanel();
+      })
+      .catch(function (err) {
+        state.errors["data:" + layer.id] = err.message;
+        console.warn("yerleşim katmanı okunamadı:", layer.id, err.message);
+        renderLayerPanel();
+      });
+    state.loading[layer.id] = promise;
+    promise.then(function () { delete state.loading[layer.id]; });
+    return promise;
+  }
+
+  function bboxIntersects(a, b) {
+    return !(a[2] < b[0] || a[0] > b[2] || a[3] < b[1] || a[1] > b[3]);
+  }
+
+  function updateUnitsSource() {
+    var map = state.map;
+    if (!map || !state.styleReady) return;
+    var source = map.getSource("src-units");
+    if (source && map.getLayer("units-c")) {
+      source.setData(state.data.units);
+    } else {
+      applyLayer(layerOf("units"));
+    }
+  }
+
+  function refreshUnits() {
+    var layer = layerOf("units");
+    if (!layer || !SET || !state.map || !state.styleReady) return;
+    if (!state.enabled.units) return;
+
+    var map = state.map;
+    if (map.getZoom() < UNITS_MIN_ZOOM) {
+      if (state.data.units && state.data.units.features.length) {
+        state.data.units = { type: "FeatureCollection", features: [] };
+        state.meta.units = { loadedAt: Date.now(), count: 0 };
+        updateUnitsSource();
+        renderLayerPanel();
+      }
+      return;
+    }
+
+    var token = ++state.unitToken;
+    SET.ensureCore().then(function (core) {
+      if (token !== state.unitToken) return;
+      var bounds = map.getBounds();
+      var box = [
+        bounds.getWest() - 0.35, bounds.getSouth() - 0.25,
+        bounds.getEast() + 0.35, bounds.getNorth() + 0.25
+      ];
+      var center = map.getCenter();
+      var picks = core.provinces.filter(function (province) {
+        return province.bbox && bboxIntersects(province.bbox, box);
+      });
+      picks.sort(function (a, b) {
+        var ad = Math.pow(a.lon - center.lng, 2) + Math.pow(a.lat - center.lat, 2);
+        var bd = Math.pow(b.lon - center.lng, 2) + Math.pow(b.lat - center.lat, 2);
+        return ad - bd;
+      });
+      picks = picks.slice(0, UNITS_MAX_PROVINCES);
+      return Promise.all(picks.map(function (province) { return SET.unitsFor(province.plate); }))
+        .then(function (collections) {
+          if (token !== state.unitToken) return;
+          var features = [];
+          collections.forEach(function (collection) {
+            collection.features.forEach(function (feature) {
+              var coords = feature.geometry && feature.geometry.coordinates;
+              if (!coords) return;
+              if (coords[0] < box[0] || coords[0] > box[2]) return;
+              if (coords[1] < box[1] || coords[1] > box[3]) return;
+              features.push(feature);
+            });
+          });
+          if (features.length > 15000) features = features.slice(0, 15000);
+          state.data.units = {
+            type: "FeatureCollection",
+            updated_at: SET.generatedAt(),
+            features: features
+          };
+          state.meta.units = { loadedAt: Date.now(), count: features.length };
+          delete state.errors["data:units"];
+          updateUnitsSource();
+          renderLayerPanel();
+        });
+    }).catch(function (err) {
+      state.errors["data:units"] = err.message;
+      console.warn("mahalle katmanı okunamadı:", err.message);
+    });
+  }
+
   function loadLayer(layer) {
+    if (layer.static) return loadStaticLayer(layer);
     if (!layer.file) return Promise.resolve();
     return fetchJSON(DATA_DIR + layer.file + "?t=" + Date.now()).then(function (json) {
       if (!json) throw new Error("boş yanıt");
@@ -904,6 +1141,17 @@
           state.stamps[side.id] = source.last_success;
           queue(side, source);
         }
+      });
+
+      // Statik yerleşim katmanları manifestte yer almaz; ayrı yüklenir.
+      CFG.LAYERS.forEach(function (layer) {
+        if (!layer.static || !state.enabled[layer.id]) return;
+        if (layer.level === "unit") {
+          if (!state.data.units) refreshUnits();
+          return;
+        }
+        if (state.data[layer.id] || state.loading[layer.id]) return;
+        pending.push(loadStaticLayer(layer));
       });
 
       return Promise.all(pending);
@@ -977,13 +1225,13 @@
       var source = sourceOf(layer.sourceId);
       var meta = state.meta[layer.id] || {};
       var data = state.data[layer.id];
-      var active = !!(source && source.active);
+      var active = layer.static ? true : !!(source && source.active);
       var enabled = !!state.enabled[layer.id];
       var hasData = !!data;
-      var lastIso = (source && source.last_success) || meta.lastSuccess || null;
+      var lastIso = layer.static ? null : ((source && source.last_success) || meta.lastSuccess || null);
       var count = hasData
         ? (meta.count != null ? meta.count : countOf(layer, data))
-        : (active ? (Number(source.count) || 0) : 0);
+        : (active && source ? (Number(source.count) || 0) : 0);
 
       // Canlı kare/TLE alındıysa arşivin yaşı katmanı "eski" göstermemeli.
       var liveMode = !!(layer.live && meta.mode === "canlı");
@@ -993,8 +1241,20 @@
         stale = isFinite(age) && age > layer.staleAfter;
       }
 
+      var badges = layer.static
+        ? '<span class="badge badge-archive">dizin</span>'
+        : badgesFor(layer, source, meta, hasData, stale);
+
       var metaText;
-      if (liveMode) {
+      if (layer.static) {
+        if (layer.level === "unit") {
+          metaText = count
+            ? count + " kayıt · görünür alan"
+            : (SET ? SET.totalUnits() + " kayıt · " + UNITS_MIN_ZOOM + ". zoomdan sonra" : "yerleşim dizini");
+        } else {
+          metaText = count + " kayıt · yerleşim dizini";
+        }
+      } else if (liveMode) {
         var unit = layer.kind === "radar" ? " kare" : layer.kind === "satellites" ? " uydu" : " kayıt";
         metaText = count + unit + " · canlı";
       } else if (count) {
@@ -1016,7 +1276,7 @@
           CFG.ICONS[layer.icon] + "</span>" +
         '<span class="layer-main">' +
           '<span class="layer-name"><span class="layer-title">' + U.escapeHtml(layer.name) + "</span>" +
-            badgesFor(layer, source, meta, hasData, stale) + "</span>" +
+            badges + "</span>" +
           '<span class="layer-meta"><span class="layer-age">' + metaText + "</span></span>" +
         "</span>" +
         '<span class="layer-switch" aria-hidden="true"></span>' +
@@ -1081,14 +1341,24 @@
       if (!row) return;
       var layer = layerOf(row.getAttribute("data-layer"));
       if (!layer) return;
-      var source = sourceOf(layer.sourceId);
-      if (!source || !source.active) return;
+      if (!layer.static) {
+        var source = sourceOf(layer.sourceId);
+        if (!source || !source.active) return;
+      }
 
       state.enabled[layer.id] = input.checked;
       persistLayers();
 
-      if (input.checked && !state.data[layer.id] && layer.file) {
-        loadLayer(layer);
+      if (input.checked && !state.data[layer.id]) {
+        if (layer.static) {
+          loadStaticLayer(layer);
+          if (layer.level === "unit" && state.map && state.map.getZoom() < UNITS_MIN_ZOOM) {
+            state.map.flyTo({ zoom: 10, duration: 900 });
+            toast("Mahalleler ve köyler " + UNITS_MIN_ZOOM + ". zoomdan sonra görünür.");
+          }
+        } else if (layer.file) {
+          loadLayer(layer);
+        }
       }
       requestRender();
       renderLayerPanel();
@@ -1112,6 +1382,17 @@
   }
 
   /* ---------- popup ---------- */
+
+  var FACILITY_LABELS = {
+    fire_station: "İtfaiye",
+    police: "Polis",
+    ambulance: "Ambulans",
+    airport: "Havalimanı",
+    rail: "Tren istasyonu",
+    bus: "Otogar",
+    ferry: "İskele",
+    port: "Liman"
+  };
 
   function popupHtml(layer, props) {
     var p = props || {};
@@ -1184,17 +1465,50 @@
       row("Ad", U.escapeHtml(p.name || "—"));
       row("Tür", U.escapeHtml(p.category || p.kind || "—"));
       row("Güncelleme", U.fmtTime(p.updated_at));
+    } else if (layer.kind === "facility") {
+      row("Ad", U.escapeHtml(p.name || "—"));
+      row("Tür", U.escapeHtml(FACILITY_LABELS[p.kind] || p.category || "Tesis"));
+      if (p.operator) row("İşletme", U.escapeHtml(p.operator));
+      row("Güncelleme", U.fmtTime(p.updated_at));
+    } else if (layer.kind === "admin") {
+      if (p.level === "province") {
+        row("Nüfus", p.population != null ? fmtNum(p.population, 0) + " kişi" : null);
+        row("Yüzölçümü", p.area ? fmtNum(p.area, 0) + " km²" : null);
+        row("Bölge", U.escapeHtml(p.region || "—"));
+        row("İlçe sayısı", p.districtCount != null ? fmtNum(p.districtCount, 0) : null);
+        if (p.mahalleCount != null) {
+          row("Mahalle / köy", fmtNum(p.mahalleCount, 0) + " / " + fmtNum(p.villageCount, 0));
+        }
+        row("Alan kodu", U.escapeHtml(p.areaCodes || "—"));
+        row("Konum", (p.coastal ? "Kıyı" : "İç bölge") + (p.metropolitan ? " · büyükşehir" : ""));
+      } else if (p.level === "district") {
+        row("İl", U.escapeHtml(p.province || "—"));
+        row("Nüfus", p.population != null ? fmtNum(p.population, 0) + " kişi" : null);
+        row("Yüzölçümü", p.area ? fmtNum(p.area, 0) + " km²" : null);
+        row("Mahalle / köy", fmtNum(p.mahalleCount, 0) + " / " + fmtNum(p.villageCount, 0));
+      } else {
+        row("Tür", U.escapeHtml(p.typeLabel || (p.kind === "m" ? "Mahalle" : "Köy")));
+        row("İlçe", U.escapeHtml(p.district || "—"));
+        row("İl", U.escapeHtml(p.province || "—"));
+        row("Nüfus", p.population != null ? fmtNum(p.population, 0) + " kişi" : null);
+        if (p.postal) row("Posta kodu", U.escapeHtml(p.postal));
+      }
     }
 
     var link = p.url
       ? '<a href="' + U.escapeHtml(p.url) + '" target="_blank" rel="noopener">kaynağa git</a>'
       : "<span></span>";
 
-    return "<h4>" + U.escapeHtml(layer.name) + "</h4>" +
+    var title = (layer.kind === "admin" || layer.kind === "facility") && p.name
+      ? p.name : layer.name;
+    var footer = layer.static
+      ? '<span>' + U.escapeHtml(p.source || "TurkiyeAPI · OSM (ODbL)") + "</span>"
+      : '<span>' + U.escapeHtml(p.source || layer.sourceName) + " · " +
+        U.fmtAge(p.updated_at || p.time || p.seen_at) + " önce</span>";
+
+    return "<h4>" + U.escapeHtml(title) + "</h4>" +
       "<dl>" + rows.join("") + "</dl>" +
-      '<div class="popup-source"><span>' +
-        U.escapeHtml(p.source || layer.sourceName) + " · " +
-        U.fmtAge(p.updated_at || p.time || p.seen_at) + " önce</span>" + link + "</div>";
+      '<div class="popup-source">' + footer + link + "</div>";
   }
 
   function sparkline(history) {
@@ -1458,72 +1772,227 @@
 
   /* ---------- arama ---------- */
 
-  function fillProvinceList(weather) {
-    var datalist = $("province-list");
-    if (!datalist) return;
-    var names = [];
-    (weather.features || []).forEach(function (feature) {
-      var name = feature.properties && (feature.properties.place || feature.properties.label);
-      if (name) names.push(name);
-    });
-    if (!names.length) return;
-    names.sort(function (a, b) { return a.localeCompare(b, "tr"); });
-    datalist.innerHTML = names.map(function (name) {
-      return '<option value="' + U.escapeHtml(name) + '"></option>';
-    }).join("");
+  function layerForSearch(type) {
+    if (type === "p") return "provinces";
+    if (type === "d") return "districts";
+    return "units";
   }
 
-  function findProvince(query) {
-    var q = String(query || "").trim().toLocaleLowerCase("tr");
-    if (!q) return null;
+  function enableLayer(id) {
+    if (!state.enabled[id]) {
+      state.enabled[id] = true;
+      persistLayers();
+    }
+    var layer = layerOf(id);
+    if (layer && !state.data[id] && !state.loading[id]) loadLayer(layer);
+    renderLayerPanel();
+  }
 
-    var list = [];
-    var weather = state.data.weather;
-    if (weather && weather.features) {
-      list = weather.features.map(function (feature) {
-        return {
-          name: feature.properties.place || feature.properties.label,
-          lon: feature.geometry.coordinates[0],
-          lat: feature.geometry.coordinates[1]
-        };
-      });
+  function selectSearchResult(result) {
+    var box = $("search-results");
+    var input = $("search-input");
+    if (box) {
+      box.hidden = true;
+      box.innerHTML = "";
     }
-    if (!list.length) list = CFG.FALLBACK_PROVINCES;
+    if (input) {
+      input.value = result.name;
+      input.setAttribute("aria-expanded", "false");
+      input.blur();
+    }
 
-    var match = null;
-    for (var i = 0; i < list.length && !match; i++) {
-      if (String(list[i].name || "").toLocaleLowerCase("tr") === q) match = list[i];
+    if (result.coordless || result.lon == null || result.lat == null) {
+      toast('"' + result.name + '" için konum bilgisi yok; kayıt yalnızca yerleşim dizininde.');
+      return;
     }
-    for (var j = 0; j < list.length && !match; j++) {
-      var name = String(list[j].name || "").toLocaleLowerCase("tr");
-      if (name.indexOf(q) === 0) match = list[j];
+
+    var layerId = layerForSearch(result.type);
+    if (result.type === "unit") enableLayer("districts");
+    enableLayer(layerId);
+    if (result.type === "unit" && state.map.getZoom() < UNITS_MIN_ZOOM) {
+      toast("Mahalleler ve köyler " + UNITS_MIN_ZOOM + ". zoomdan sonra görünür.");
     }
-    for (var k = 0; k < list.length && !match; k++) {
-      var inner = String(list[k].name || "").toLocaleLowerCase("tr");
-      if (inner.indexOf(q) >= 0) match = list[k];
-    }
-    return match;
+
+    var zoom = result.type === "p" ? 7.6 : result.type === "d" ? 10.2 : 12.6;
+    state.map.flyTo({ center: [result.lon, result.lat], zoom: zoom, duration: 1000 });
+
+    setTimeout(function () {
+      var fallback = {
+        type: "Feature",
+        geometry: { type: "Point", coordinates: [result.lon, result.lat] },
+        properties: result.props
+      };
+
+      function matchIn(collection) {
+        if (!collection || !collection.features) return null;
+        for (var i = 0; i < collection.features.length; i++) {
+          var props = collection.features[i].properties;
+          if (props.name === result.name && props.kind === result.type &&
+              props.district === result.props.district) {
+            return collection.features[i];
+          }
+        }
+        return null;
+      }
+
+      // Birim dosyasını doğrudan iste: popup, haritadan tıklanmış gibi posta
+      // kodu, OSM kimliği ve kaynak bağlantısını taşır. Görünür alan yüklemesini
+      // beklemez, bu yüzden uçuş sırasında da doğru kayıt açılır.
+      if (layerId === "units" && SET && result.props.provinceId) {
+        SET.unitsFor(result.props.provinceId).then(function (collection) {
+          openPopup(layerOf(layerId), matchIn(collection) || fallback);
+        }).catch(function () {
+          openPopup(layerOf(layerId), fallback);
+        });
+        return;
+      }
+      openPopup(layerOf(layerId), fallback);
+    }, 1050);
   }
 
   function bindSearch() {
     var input = $("search-input");
-    if (!input) return;
+    var box = $("search-results");
+    if (!input || !box) return;
 
-    function go() {
-      var hit = findProvince(input.value);
-      if (!hit) {
-        toast('"' + input.value + '" için il bulunamadı. Listeden seçmeyi deneyin.');
-        return;
-      }
-      state.map.flyTo({ center: [hit.lon, hit.lat], zoom: 8, duration: 1000 });
-      input.blur();
+    var results = [];
+    var active = -1;
+    var timer = null;
+    var prefetched = false;
+
+    function prefetch() {
+      if (prefetched || !SET) return;
+      prefetched = true;
+      SET.ensureCore()
+        .then(function () { return SET.ensureIndex(); })
+        .catch(function (err) { console.warn("arama dizini yüklenemedi:", err.message); });
     }
 
-    input.addEventListener("change", function () {
-      if (findProvince(input.value)) go();
+    function hide() {
+      results = [];
+      active = -1;
+      box.hidden = true;
+      box.innerHTML = "";
+      input.setAttribute("aria-expanded", "false");
+      input.removeAttribute("aria-activedescendant");
+    }
+
+    function paintActive() {
+      var items = box.querySelectorAll(".search-hit");
+      items.forEach(function (item, index) {
+        var on = index === active;
+        item.classList.toggle("is-active", on);
+        item.setAttribute("aria-selected", on ? "true" : "false");
+      });
+      if (active >= 0 && items[active]) {
+        input.setAttribute("aria-activedescendant", items[active].id);
+        items[active].scrollIntoView({ block: "nearest" });
+      } else {
+        input.removeAttribute("aria-activedescendant");
+      }
+    }
+
+    function render() {
+      if (!results.length) {
+        if (!SET.isIndexReady()) {
+          box.innerHTML = '<p class="search-empty">Aranıyor…</p>' +
+            '<p class="search-note">Mahalle ve köy dizini yükleniyor.</p>';
+          box.hidden = false;
+          input.setAttribute("aria-expanded", "true");
+          return;
+        }
+        box.innerHTML = '<p class="search-empty">Eşleşen il, ilçe, mahalle veya köy yok.</p>' +
+          '<p class="search-note">Yazımı kontrol edin; "Mah." ve "Köy" ekleri olmadan arayın.</p>';
+        box.hidden = false;
+        input.setAttribute("aria-expanded", "true");
+        return;
+      }
+      var html = "";
+      results.forEach(function (item, index) {
+        html += '<button class="search-hit' + (index === active ? " is-active" : "") +
+          '" id="search-hit-' + index + '" type="button" role="option" aria-selected="' +
+          (index === active ? "true" : "false") + '" data-index="' + index + '">' +
+          '<span class="search-hit-main"><b>' + U.escapeHtml(item.name) + "</b>" +
+            '<span class="search-hit-sub">' + U.escapeHtml(item.sub || "") + "</span></span>" +
+          '<span class="search-hit-type">' + U.escapeHtml(SET.typeLabel(item.type)) + "</span>" +
+        "</button>";
+      });
+      if (!SET.isIndexReady()) {
+        html += '<p class="search-note">Mahalle ve köyler yükleniyor…</p>';
+      }
+      box.innerHTML = html;
+      box.hidden = false;
+      input.setAttribute("aria-expanded", "true");
+      paintActive();
+    }
+
+    function run() {
+      if (!SET) return;
+      var query = input.value.trim();
+      if (query.length < 2) {
+        hide();
+        return;
+      }
+      results = SET.search(query, 10);
+      if (active >= results.length) active = -1;
+      render();
+
+      // İl/ilçe sonuçları hemen gelir; tam dizin arka planda yüklenince tazelenir.
+      if (!SET.isIndexReady()) {
+        SET.ensureIndex().then(function () {
+          if (input.value.trim() !== query) return;
+          results = SET.search(query, 10);
+          render();
+        }).catch(function (err) {
+          console.warn("arama dizini yüklenemedi:", err.message);
+        });
+      }
+    }
+
+    input.addEventListener("focus", function () {
+      prefetch();
+      if (input.value.trim().length >= 2) run();
     });
+
+    input.addEventListener("input", function () {
+      clearTimeout(timer);
+      timer = setTimeout(run, 140);
+    });
+
     input.addEventListener("keydown", function (event) {
-      if (event.key === "Enter") go();
+      if (event.key === "Escape") {
+        hide();
+        return;
+      }
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        if (box.hidden || !results.length) {
+          run();
+          if (!results.length) return;
+        }
+        event.preventDefault();
+        var step = event.key === "ArrowDown" ? 1 : -1;
+        active = (active + step + results.length) % results.length;
+        paintActive();
+        return;
+      }
+      if (event.key === "Enter") {
+        event.preventDefault();
+        var pick = results[active >= 0 ? active : 0];
+        if (pick) selectSearchResult(pick);
+        else if (!SET.isIndexReady()) toast("Yerleşim dizini yükleniyor; bir saniye sonra tekrar deneyin.");
+        else toast('"' + input.value + '" için sonuç bulunamadı.');
+      }
+    });
+
+    box.addEventListener("click", function (event) {
+      var hit = event.target.closest ? event.target.closest(".search-hit") : null;
+      if (!hit) return;
+      var item = results[Number(hit.getAttribute("data-index"))];
+      if (item) selectSearchResult(item);
+    });
+
+    document.addEventListener("click", function (event) {
+      if (!box.hidden && !box.contains(event.target) && event.target !== input) hide();
     });
   }
 

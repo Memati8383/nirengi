@@ -25,7 +25,12 @@
     radar: '<svg viewBox="0 0 24 24"><path d="M12 12 4 6"/><path d="M12 12a8 8 0 1 0 8 8"/><path d="M12 12a4 4 0 1 1-4 4"/><circle cx="12" cy="12" r="1"/></svg>',
     alert: '<svg viewBox="0 0 24 24"><path d="M12 3 2 20h20L12 3Z"/><path d="M12 9v5M12 17h.01"/></svg>',
     wave: '<svg viewBox="0 0 24 24"><path d="M2 8c2 0 2 2 4 2s2-2 4-2 2 2 4 2 2-2 4-2 2 2 4 2M2 14c2 0 2 2 4 2s2-2 4-2 2 2 4 2 2-2 4-2 2 2 4 2"/></svg>',
-    drop: '<svg viewBox="0 0 24 24"><path d="M12 3s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11Z"/></svg>'
+    drop: '<svg viewBox="0 0 24 24"><path d="M12 3s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11Z"/></svg>',
+    province: '<svg viewBox="0 0 24 24"><path d="M4 20V5l5 2 6-2 5 2v15l-5-2-6 2-5-2Z"/><path d="M9 7v13M15 5v13"/></svg>',
+    district: '<svg viewBox="0 0 24 24"><path d="M4 6h7v5H4zM13 6h7v5h-7zM8 13h8v5H8z"/></svg>',
+    unit: '<svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9H4v-9Z"/><path d="M10 20v-5h4v5"/></svg>',
+    siren: '<svg viewBox="0 0 24 24"><path d="M7 17v-4a5 5 0 0 1 10 0v4"/><path d="M4 17h16v3H4zM12 3v2M5 6l1.5 1.5M19 6l-1.5 1.5"/></svg>',
+    transport: '<svg viewBox="0 0 24 24"><path d="M4 16V8a2 2 0 0 1 2-2h9l4 4v6"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/><path d="M4 12h13"/></svg>'
   };
 
   // Panelde görünen sıra bu dizidir; grup başlıkları GROUPS sırasına göre çizilir.
@@ -99,6 +104,33 @@
       id: "poi", name: "Hastaneler (OSM)", sourceId: "osm", file: "osm.json",
       group: "sehir", kind: "poi", icon: "poi", color: "#fca5a5",
       defaultOn: false, staleAfter: 1209600, sourceName: "OpenStreetMap", archive: true
+    },
+    {
+      id: "emergency", name: "Acil noktalar (OSM)", sourceId: "osm_emergency", file: "osm_emergency.json",
+      group: "sehir", kind: "facility", icon: "siren", color: "#fb7185",
+      defaultOn: false, staleAfter: 1209600, sourceName: "OpenStreetMap", archive: true,
+      colors: { fire_station: "#fb7185", police: "#60a5fa", ambulance: "#f472b6" }
+    },
+    {
+      id: "transport", name: "Ulaşım tesisleri (OSM)", sourceId: "osm_transport", file: "osm_transport.json",
+      group: "ulasim", kind: "facility", icon: "transport", color: "#38bdf8",
+      defaultOn: false, staleAfter: 1209600, sourceName: "OpenStreetMap", archive: true,
+      colors: { airport: "#38bdf8", rail: "#c084fc", bus: "#fbbf24", ferry: "#22d3ee", port: "#34d399" }
+    },
+    {
+      id: "provinces", name: "İller", group: "yerlesim", kind: "admin", level: "province",
+      icon: "province", color: "#93c5fd", defaultOn: true, static: true,
+      sourceName: "TurkiyeAPI · OSM (ODbL)"
+    },
+    {
+      id: "districts", name: "İlçeler", group: "yerlesim", kind: "admin", level: "district",
+      icon: "district", color: "#7dd3fc", defaultOn: true, static: true,
+      sourceName: "TurkiyeAPI · OSM (ODbL)"
+    },
+    {
+      id: "units", name: "Mahalleler ve köyler", group: "yerlesim", kind: "admin", level: "unit",
+      icon: "unit", color: "#fbbf24", defaultOn: false, static: true,
+      sourceName: "TurkiyeAPI · TÜİK · OSM (ODbL)"
     }
   ];
 
@@ -107,7 +139,8 @@
     { id: "afet", name: "Deprem ve afet" },
     { id: "hava", name: "Hava ve deniz" },
     { id: "ulasim", name: "Ulaşım ve gökyüzü" },
-    { id: "sehir", name: "Şehir ve acil" }
+    { id: "sehir", name: "Şehir ve acil" },
+    { id: "yerlesim", name: "Yerleşim" }
   ];
 
   // Manifest'te izlenen ama haritaya çizilmeyen kaynaklar (alt panel ve sağlık).

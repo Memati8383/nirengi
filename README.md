@@ -4,7 +4,7 @@ Türkiye'nin açık verisini tek haritada toplayan, tamamen ücretsiz ve sunucus
 
 [Canlı site](https://memati8383.github.io/nirengi/) · [Kaynaklar ve lisanslar](SOURCES.md)
 
-Nirengi; depremleri, hava ve deniz durumunu, uçakları, uyduları, İstanbul trafiğini, şehir içi ulaşımı ve resmî yayınları tek bir harita arayüzünde birleştirir. Veri GitHub Actions içinde toplanır, `docs/data/` altına JSON olarak commit edilir ve GitHub Pages üzerinden statik olarak sunulur. Çalışan bir sunucu, veritabanı, alan adı veya API anahtarı yoktur.
+Nirengi; depremleri, hava ve deniz durumunu, uçakları, uyduları, İstanbul trafiğini, şehir içi ulaşımı, acil noktaları, il/ilçe/mahalle dizinini ve resmî yayınları tek bir harita arayüzünde birleştirir. Veri GitHub Actions içinde toplanır, `docs/data/` altına JSON olarak commit edilir ve GitHub Pages üzerinden statik olarak sunulur. Çalışan bir sunucu, veritabanı, alan adı veya API anahtarı yoktur.
 
 ## Neler var
 
@@ -18,16 +18,20 @@ Nirengi; depremleri, hava ve deniz durumunu, uçakları, uyduları, İstanbul tr
 | Ulaşım ve gökyüzü | Uydular | CelesTrak |
 | Ulaşım ve gökyüzü | İstanbul trafiği, İstanbul raylı sistem | İBB |
 | Ulaşım ve gökyüzü | İzmir ulaşım | İzmir Açık Veri |
+| Ulaşım ve gökyüzü | Ulaşım tesisleri (havalimanı, tren, otogar, iskele) | OpenStreetMap |
 | Şehir ve acil | Hastaneler | OpenStreetMap |
+| Şehir ve acil | Acil noktalar (itfaiye, polis, ambulans) | OpenStreetMap |
+| Yerleşim | İller, İlçeler, Mahalleler ve köyler | TurkiyeAPI, TÜİK ADNKS 2025, OpenStreetMap |
 
-Alt panelde ayrıca TCMB gösterge kurları ve günün Resmî Gazete fihristi yer alır. Toplam **14 harita katmanı** ve **16 izlenen kaynak** vardır.
+Alt panelde ayrıca TCMB gösterge kurları ve günün Resmî Gazete fihristi yer alır. Toplam **19 harita katmanı** ve **18 izlenen kaynak** vardır. Yerleşim dizini 81 il, 973 ilçe ve 50.462 mahalle/köy kaydı taşır; bunların 47.746'sı konumludur, mahalle noktaları yalnızca görünen il ve yakınlaştırma düzeyinde indirilir.
 
 Öne çıkanlar:
 
 - Gruplu katman paneli, her grupta "açık / toplam" sayacı ve kaynak yaşı.
 - Radar animasyonu, renk ölçeği ve son karenin saati.
 - Tarayıcıda hesaplanan canlı uydu konumları (SGP4).
-- 81 il için arama; hava verisi yoksa gömülü yedek liste.
+- İl, ilçe, mahalle ve köy için tek arama kutusu; sonuç seçilince ilgili katman açılır ve harita uçar.
+- Yerleşim popup'larında nüfus, yüzölçümü, bağlı ilçe/il ve posta kodu.
 - Tıklanabilir harita noktaları, kaynak bağlantılı popup'lar.
 - Veri sağlığı modalı: her kaynağın son başarısı, son hatası ve kayıt sayısı.
 - Depremler, Ekonomi ve Resmî Gazete sekmeleri.
@@ -45,8 +49,11 @@ Tarayıcı  ◄─────────────────────�
         │
         ├── manifest.json  (60 sn'de bir yenilenir, sağlık için)
         ├── açık katmanların JSON dosyaları (tembel yüklenir)
+        ├── yerleşim dizini (il/ilçe hemen, mahalle görünen il için)
         └── canlı uçlar: RainViewer kareleri, CelesTrak TLE
 ```
+
+Yerleşim dizini yılda birkaç kez değiştiği için 15 dakikalık toplayıcıdan ayrıdır. `scripts/build_settlements.py` resmî adları ve nüfusları TurkiyeAPI'den, temsil noktalarını `topografya/veri` deposundan alır; aylık `yerlesim` iş akışı sonucu `docs/data/settlements/` altına yazar.
 
 Toplayıcı yalnızca standart kütüphaneyi kullanır; `pip install` gerekmez. Her kaynağın kendi `min_interval` değeri vardır, böylece aynı uç nokta gereksiz yere yorulmaz. İsteklerde kibar bir `User-Agent`, 10 saniye zaman aşımı, üç deneme ve üstel geri çekilme uygulanır.
 
@@ -72,6 +79,18 @@ Harita dosyaları GeoJSON `FeatureCollection`'dır. Her özellik en az şu alanl
 - Sayısal alanlar JSON `number`; boş veya bozuk değerler `null` olur.
 - Tüm zamanlar ISO 8601 UTC ve `Z` sonludur.
 - Katmana özel alanlar (`magnitude`, `temperature`, `callsign` vb.) popup'larda kullanılır.
+
+Yerleşim dizini `docs/data/settlements/` altında ayrı bir sözleşme kullanır:
+
+| Dosya | İçerik |
+| --- | --- |
+| `provinces.json` | 81 il: plaka, nüfus, yüzölçümü, bölge, koordinat, ilçe/mahalle/köy sayıları, sınır kutusu |
+| `districts.json` | 973 ilçe: bağlı il, nüfus, yüzölçümü, koordinat, mahalle/köy sayıları |
+| `units/{plaka}.json` | İle bağlı mahalle ve köyler: ad, tür, temsil noktası, ilçe kimliği, nüfus, OSM kimliği, posta kodu |
+| `search.json` | İl, ilçe, mahalle ve köylerin düz arama dizini |
+| `meta.json` | Üretim zamanı, sayımlar ve kaynak/lisans listesi |
+
+Dosyalar boyut için dizi biçiminde sıkıştırılmıştır; tarayıcı bunları `settlements.js` içinde GeoJSON'a çevirir. Mahalle ve köylerin 2.716'sı kaynakta konumsuzdur; bunların koordinatı `null` olur, haritada nokta olarak çizilmez, ancak adları aramada görünür.
 
 `docs/data/manifest.json` sitenin sağlık sözleşmesidir:
 
@@ -116,7 +135,7 @@ Yedek zincirleri:
 | RainViewer canlı kareler | `radar.json` arşivi | Tarayıcı canlı uca ulaşamazsa |
 | CelesTrak canlı TLE | `satellites.json` arşivi | 8 saniyede yanıt gelmezse |
 
-"Eski" eşikleri kaynağa göre değişir: deprem ve trafik için 1 saat, hava ve deniz için 3 saat, uydu TLE için 6 saat, OSM hastaneleri için 14 gün. Eşikler hem toplayıcıda hem arayüzde aynıdır.
+"Eski" eşikleri kaynağa göre değişir: deprem ve trafik için 1 saat, hava ve deniz için 3 saat, uydu TLE için 6 saat, OSM hastane/acil/ulaşım noktaları için 14 gün. Eşikler hem toplayıcıda hem arayüzde aynıdır. Yerleşim dizini statik olduğu için yaş etiketi yerine "dizin" rozeti taşır.
 
 ## Yerel geliştirme
 
@@ -134,9 +153,13 @@ python -m collector.main --only afad,tcmb --force
 
 # Siteyi sun (file:// çalışmaz; fetch gerekir)
 python -m http.server 8765 -d docs
+
+# Yerleşim dizinini yeniden üret (aylık iş akışının yerel karşılığı)
+python scripts/build_settlements.py
+python scripts/build_settlements.py --cache C:\Temp\nirengi-yerlesim
 ```
 
-Ardından <http://127.0.0.1:8765/> adresini açın. Toplayıcıyı depo kökünden çalıştırın; veriyi `docs/data/` altına yazar.
+Ardından <http://127.0.0.1:8765/> adresini açın. Toplayıcıyı ve yerleşim üreticisini depo kökünden çalıştırın; veriyi `docs/data/` altına yazar.
 
 Küçük doğrulamalar:
 
@@ -145,6 +168,7 @@ python -m json.tool docs/data/manifest.json > /dev/null
 node --check docs/app.js
 node --check docs/layers.js
 node --check docs/health.js
+node --check docs/settlements.js
 ```
 
 ## Otomasyon
@@ -158,6 +182,14 @@ node --check docs/health.js
 
 GitHub cron'u pratikte gecikebilir. Bu yüzden arayüz "eski" etiketini gösterir ama son iyi veriyi asla gizlemez.
 
+`.github/workflows/geo.yml` ayda bir yerleşim dizinini yeniler:
+
+- `scripts/build_settlements.py` TurkiyeAPI, `topografya/veri` ve AEKHer koordinatlarını indirir.
+- 81 il, 973 ilçe ve mahalle/köy dosyaları `docs/data/settlements/` altına atomik yazılır.
+- Değişiklik varsa `chore(data): yerleşim dizini güncellemesi [skip ci]` mesajıyla commit edilir.
+- Aynı `nirengi-collect` eşzamanlılık grubunu kullanır; iki iş akışı aynı anda push etmez.
+- Secret gerekmez; yalnızca standart kütüphane ve `git` kullanılır.
+
 ## Depo yapısı
 
 ```text
@@ -170,11 +202,15 @@ docs/                 GitHub Pages kökü (statik site)
   index.html          sayfa iskeleti
   style.css           tasarım token'ları ve yerleşim
   layers.js           katman kataloğu, gruplar, ikonlar
+  settlements.js      yerleşim dizini, arama ve il bazlı birim yükleme
   health.js           sağlık paneli ve biçim yardımcıları
   app.js              harita, veri, radar, uydular, paneller
   data/               üretilen JSON veriler ve manifest
+  data/settlements/   il, ilçe, mahalle/köy dizini ve arama
   vendor/             MapLibre ve satellite.js (yerel)
-.github/workflows/    veri toplama ve yayınlama
+scripts/
+  build_settlements.py  yerleşim dizini üreticisi
+.github/workflows/    veri toplama, yerleşim ve yayınlama
 ```
 
 ## Tasarım
@@ -189,7 +225,7 @@ Nirengi bir gözetim aracı değildir. Bilinçli olarak şunları **yapmaz**:
 
 - Kişi, plaka veya sahip takibi yapmaz; uçak verisi yalnızca çağrı adı, tescil ve tip gibi açık alanları taşır.
 - Telsiz dinlemez, CCTV kamerası veya görüntü yayını göstermez.
-- Askeri bölge, birlik veya harekât verisi toplamaz. OSM katmanı yalnızca `amenity=hospital` sorgular.
+- Askeri bölge, birlik veya harekât verisi toplamaz. OSM katmanları yalnızca hastane, itfaiye, polis, ambulans, havalimanı, tren istasyonu, otogar ve iskele sorgular; `military=*` etiketli nesneler filtrelenir. Sorgular Türkiye'nin OSM idari sınırına (`ISO3166-1=TR`) kısıtlanır, böylece dikdörtgen sınır komşularının tesisleri katmana girmez. Yerleşim verisi resmî idari adlar ve nüfuslarla sınırlıdır.
 - Site kazımaz (scraping); yalnızca açık API'leri ve kamuya açık dosyaları kullanır.
 - Kişisel veri toplamaz, çerez kullanmaz, analitik çalıştırmaz. Tema ve katman tercihleri yalnızca tarayıcıda saklanır.
 - Uydular için yalnızca TLE yörünge elemanlarını kullanır; görüntü veya sinyal verisi yoktur.
@@ -205,6 +241,7 @@ Veriler bilgi amaçlıdır; resmî uyarı, afet müdahale veya yatırım kararı
 | OpenFreeMap harita stilleri | 0 TL |
 | MapLibre + satellite.js (yerel) | 0 TL |
 | AFAD, USGS, EMSC, NASA, CelesTrak, OSM, İBB, İzmir, TCMB | 0 TL |
+| TurkiyeAPI, topografya/veri, AEKHer | 0 TL |
 | Open-Meteo, adsb.lol, RainViewer | 0 TL (atıf koşuluyla) |
 
 Kredi kartı, abonelik, alan adı veya API anahtarı gerekmez. Ücretli bir kaynağa geçilmesi gerekirse katman eklenmez; anahtarsız ilke korunur.
