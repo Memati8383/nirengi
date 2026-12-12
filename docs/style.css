@@ -478,6 +478,7 @@ html[data-theme="light"] #theme-btn .icon-moon { display: block; }
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   cursor: pointer;
+  scroll-margin-top: 40px; /* yapışkan grup başlığı odağı örtmesin */
   transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease);
 }
 .layer-row:hover { background: var(--accent-soft); }
