@@ -233,21 +233,23 @@ Bu depoda GitHub'ın `schedule` tetikleyicisi hiç ateşlenmedi: depo oluşturul
 - Zamanlama kaydı API ile devre dışı bırakılıp yeniden etkinleştirildi (kayıt tazelendi), iş akışı yeni bir dosya adıyla (`collect-data.yml`) yeniden tanımlandı.
 - YAML geçerli; aynı depoya eklenen 5 dakikalık bağımsız bir test iş akışı da hiç tetiklenmedi.
 
-Yani sorun cron ifadesinde değil, GitHub tarafındaki zamanlayıcı kaydında. Çözülene kadar veri yalnızca elle (`Actions → veri-toplama → Run workflow`) veya `repository_dispatch` ile yenilenir; site veri yaşını ve son koşu anını gösterir, son iyi veriyi silmez.
+Yani sorun cron ifadesinde değil, GitHub tarafındaki zamanlayıcı kaydında. Bu yüzden veri dış cron (`repository_dispatch`) ile veya elle (`Actions → veri-toplama → Run workflow`) yenilenir; site veri yaşını ve son koşu anını gösterir, son iyi veriyi silmez. GitHub Support'tan zamanlayıcının onarılması istenirse dış cron yedek olarak kalabilir.
 
-### Dış zamanlayıcı (isteğe bağlı)
+### Dış zamanlayıcı (kurulu)
 
-GitHub zamanlayıcısı güvenilir değilse, ücretsiz bir dış cron servisi aynı işi `repository_dispatch` ile tetikleyebilir. Token depoda tutulmaz; yalnızca dış servisin ayarında saklanır:
+GitHub zamanlayıcısı bu depoda ateşlenmediği için ücretsiz cron-job.org işi kuruldu: **Nirengi veri toplama**, `8,28,48 * * * *` (Europe/Istanbul, yani her saat :08/:28/:48), `POST repository_dispatch` ile `event_type=collect`. Token depoda tutulmaz; yalnızca cron-job.org işinin `Authorization` başlığında saklanır.
 
 ```bash
 curl -X POST \
   -H "Accept: application/vnd.github+json" \
-  -H "Authorization: Bearer <fine-grained PAT: Actions=write>" \
+  -H "Authorization: Bearer <fine-grained PAT: Contents=write>" \
+  -H "X-GitHub-Api-Version: 2026-03-10" \
+  -H "Content-Type: application/json" \
   https://api.github.com/repos/Memati8383/nirengi/dispatches \
   -d '{"event_type":"collect"}'
 ```
 
-PAT yalnızca bu depo için `Actions: write` izniyle oluşturulmalı; klasik token kullanmayın. Dış tetikleme de `min_interval` kurallarına uyar, yani veri gereğinden sık çekilmez.
+PAT yalnızca bu depo için `Contents: Read and write` izniyle oluşturulur (GitHub bu uç noktada `contents=write` bekler); klasik token kullanmayın. Token **12 Mart 2027**'de doluyor; süresi bitmeden aynı ayarlarla yenilenmeli, yoksa dış tetikleme sessizce durur ve site "toplayıcı durmuş olabilir" uyarısı verir. Dış tetikleme de `min_interval` kurallarına uyar, yani veri gereğinden sık çekilmez.
 
 `.github/workflows/geo.yml` her ayın 1'inde yerleşim dizinini yeniler:
 
