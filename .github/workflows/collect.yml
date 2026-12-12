@@ -39,6 +39,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Toplayıcı testleri
+        run: python -m unittest discover -s tests -v
+
       - name: Veriyi topla
         env:
           FORCE: ${{ inputs.force == true && '--force' || '' }}

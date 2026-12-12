@@ -196,6 +196,7 @@ Küçük doğrulamalar:
 
 ```bash
 python -m json.tool docs/data/manifest.json > /dev/null
+python -m unittest discover -s tests -v
 node --check docs/app.js
 node --check docs/layers.js
 node --check docs/health.js

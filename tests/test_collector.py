@@ -1,0 +1,136 @@
+"""Toplayıcının davranış testleri (stdlib unittest, ağ kullanmaz).
+
+Çalıştırma:
+    python -m unittest discover -s tests -v
+"""
+from __future__ import annotations
+
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from collector import main as M  # noqa: E402
+
+
+def _spec(**extra) -> dict:
+    spec = {
+        "id": "test",
+        "name": "Test",
+        "min_interval": 0,
+        "stale_after": 60,
+        "collector": lambda: {"data": {"features": []}, "count": 1},
+    }
+    spec.update(extra)
+    return spec
+
+
+class CooldownTest(unittest.TestCase):
+    def test_cooldown_blocks_and_preserves_error(self):
+        calls = []
+
+        def collect():
+            calls.append(1)
+            raise RuntimeError("çağrılmamalıydı")
+
+        spec = _spec(collector=collect, failure_cooldown=1800)
+        prev = {
+            "id": "test",
+            "last_error_at": M.schema.iso(),
+            "last_error": "FetchError: önceki hata",
+            "failures": 2,
+            "last_success": None,
+            "count": 7,
+        }
+        entry, status = M.run_source(spec, prev, force=False)
+        self.assertEqual(calls, [])
+        self.assertTrue(status.startswith("beklemede"), status)
+        self.assertEqual(entry["last_error"], prev["last_error"])
+        self.assertEqual(entry["count"], 7)
+
+    def test_force_bypasses_cooldown_and_counts_failures(self):
+        calls = []
+
+        def collect():
+            calls.append(1)
+            raise RuntimeError("ağ yok")
+
+        spec = _spec(collector=collect, failure_cooldown=1800)
+        prev = {"id": "test", "last_error_at": M.schema.iso(), "failures": 2}
+        entry, status = M.run_source(spec, prev, force=True)
+        self.assertEqual(len(calls), 1)
+        self.assertTrue(status.startswith("HATA"), status)
+        self.assertEqual(entry["failures"], 3)
+        self.assertIsNotNone(entry["duration_ms"])
+
+    def test_min_interval_skips_network(self):
+        calls = []
+        spec = _spec(collector=lambda: calls.append(1) or {"data": {"features": []}, "count": 1},
+                     min_interval=3600)
+        prev = {"id": "test", "last_success": M.schema.iso(), "count": 3}
+        entry, status = M.run_source(spec, prev, force=False)
+        self.assertEqual(calls, [])
+        self.assertEqual(entry["count"], 3)
+        self.assertTrue(status.startswith("beklemede"), status)
+
+
+class DryRunTest(unittest.TestCase):
+    def test_dry_run_writes_nothing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            old_dir = M.DATA_DIR
+            M.DATA_DIR = Path(tmp)
+            try:
+                spec = _spec(file="ornek.json")
+                M.run_source(spec, {}, force=True, dry_run=True)
+                self.assertFalse((Path(tmp) / "ornek.json").exists())
+                M.run_source(spec, {}, force=True)
+                self.assertTrue((Path(tmp) / "ornek.json").exists())
+            finally:
+                M.DATA_DIR = old_dir
+
+
+class ConcurrencyTest(unittest.TestCase):
+    def test_same_group_runs_serially(self):
+        state = {"active": 0, "peak": 0}
+        guard = threading.Lock()
+
+        def collect():
+            with guard:
+                state["active"] += 1
+                state["peak"] = max(state["peak"], state["active"])
+            time.sleep(0.05)
+            with guard:
+                state["active"] -= 1
+            return {"data": {"features": []}, "count": 1}
+
+        specs = [_spec(id=f"g{i}", collector=collect, group="test-grup") for i in range(3)]
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            list(pool.map(lambda s: M.run_source(s, {}, force=True), specs))
+        self.assertEqual(state["peak"], 1)
+
+    def test_ungrouped_sources_run_in_parallel(self):
+        state = {"active": 0, "peak": 0}
+        guard = threading.Lock()
+
+        def collect():
+            with guard:
+                state["active"] += 1
+                state["peak"] = max(state["peak"], state["active"])
+            time.sleep(0.15)
+            with guard:
+                state["active"] -= 1
+            return {"data": {"features": []}, "count": 1}
+
+        specs = [_spec(id=f"p{i}", collector=collect) for i in range(3)]
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            list(pool.map(lambda s: M.run_source(s, {}, force=True), specs))
+        self.assertEqual(state["peak"], 3)
+
+
+if __name__ == "__main__":
+    unittest.main()
