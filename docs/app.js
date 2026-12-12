@@ -985,14 +985,19 @@
         ? (meta.count != null ? meta.count : countOf(layer, data))
         : (active ? (Number(source.count) || 0) : 0);
 
+      // Canlı kare/TLE alındıysa arşivin yaşı katmanı "eski" göstermemeli.
+      var liveMode = !!(layer.live && meta.mode === "canlı");
       var stale = false;
-      if (active && lastIso) {
+      if (active && lastIso && !liveMode) {
         var age = (now - Date.parse(lastIso)) / 1000;
         stale = isFinite(age) && age > layer.staleAfter;
       }
 
       var metaText;
-      if (count) {
+      if (liveMode) {
+        var unit = layer.kind === "radar" ? " kare" : layer.kind === "satellites" ? " uydu" : " kayıt";
+        metaText = count + unit + " · canlı";
+      } else if (count) {
         metaText = count + " kayıt · " + (lastIso ? U.fmtAge(lastIso, now) + " önce" : "saat bilinmiyor");
       } else if (hasData) {
         metaText = "0 kayıt";
