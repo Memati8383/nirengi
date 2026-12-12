@@ -12,6 +12,7 @@
   var core = null;
   var corePromise = null;
   var index = null;
+  var foldedIndex = null;
   var indexPromise = null;
   var units = {};
   var unitPromises = {};
@@ -93,8 +94,9 @@
     indexPromise = fetchJSON(BASE + "search.json").then(function (payload) {
       if (!payload || !Array.isArray(payload.items)) throw new Error("arama dizini eksik");
       var items = payload.items;
-      // Her tuş vuruşunda 50 binden fazla adı yeniden katlamamak için bir kez hazırla.
-      for (var i = 0; i < items.length; i++) items[i][7] = fold(items[i][0]);
+      // Her tuş vuruşunda 50 binden fazla adı yeniden katlamamak için bir kez
+      // hazırla. Katlanmış adlar ayrı tutulur; ham dizin mutasyona uğratılmaz.
+      foldedIndex = items.map(function (row) { return fold(row[0]); });
       index = items;
       if (payload.generated_at) generatedAt = payload.generated_at;
       return index;
@@ -315,8 +317,8 @@
     return String(a.entry[0]).localeCompare(String(b.entry[0]), "tr");
   }
 
-  function consider(best, entry, query) {
-    var score = scoreOf(entry[0], query, entry[7]);
+  function consider(best, entry, query, folded) {
+    var score = scoreOf(entry[0], query, folded);
     if (!score) return;
     if (entry[1] === "p") score += 10;
     else if (entry[1] === "d") score += 6;
@@ -336,7 +338,7 @@
     if (text.length < 2) return [];
     var best = [];
     if (index) {
-      for (var i = 0; i < index.length; i++) consider(best, index[i], text);
+      for (var i = 0; i < index.length; i++) consider(best, index[i], text, foldedIndex[i]);
     } else {
       core.provinces.forEach(function (item) {
         consider(best, [item.name, "p", item.lon, item.lat, 0, item.id, item.population], text);

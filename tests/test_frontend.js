@@ -29,6 +29,7 @@ vm.runInContext(
 );
 
 const { escapeHtml, safeUrl, weatherText, trafficSpanHours } = sandbox.window.NIRENGI_UTIL;
+const { statusOf, pill, render } = sandbox.window.NIRENGI_HEALTH;
 
 test("escapeHtml tehlikeli karakterleri kaçırır", () => {
   assert.equal(
@@ -96,4 +97,66 @@ test("trafficSpanHours etiketi veriden hesaplar", () => {
     trafficSpanHours([{ time: "bozuk" }, { time: "2026-12-12T04:00:00Z" }]),
     null
   );
+});
+
+test("statusOf bilinçli kapatılan kaynağı hata saymaz", () => {
+  const now = Date.now();
+  assert.equal(statusOf({ active: false, optional: true }, now), "off");
+  assert.equal(statusOf({ active: false, note: "anahtar tanımlı değil" }, now), "off");
+  assert.equal(statusOf({ active: false }, now), "err");
+});
+
+test("pill toplayıcı durduğunda hata gösterir", () => {
+  const button = { className: "", title: "" };
+  const text = { textContent: "" };
+  pill(
+    { ok: 2, warn: 0, stale: 0, err: 0, off: 0, collectorStale: true },
+    button,
+    null,
+    text
+  );
+  assert.match(button.className, /is-error/);
+  assert.equal(text.textContent, "toplayıcı durmuş");
+  assert.match(button.title, /90 dakikadır/);
+});
+
+test("render son koşu bilgisini ve durmuş toplayıcıyı gösterir", () => {
+  const container = { innerHTML: "" };
+  const old = new Date(Date.now() - 2 * 3600 * 1000).toISOString();
+  const counts = render(
+    {
+      generated_at: old,
+      last_run_at: old,
+      sources: [
+        { id: "a", name: "A", active: true, last_success: old, count: 1 }
+      ]
+    },
+    container
+  );
+  assert.equal(counts.collectorStale, true);
+  assert.match(container.innerHTML, /Son koşu: 2 sa önce/);
+  assert.match(container.innerHTML, /toplayıcı durmuş olabilir/);
+});
+
+test("ensureIndex arama dizinini yerinde değiştirmez", async () => {
+  const rows = [
+    ["İstanbul", "p", 29.0, 41.0, 0, 34, 15000000],
+    ["Ankara", "p", 32.8, 39.9, 0, 6, 5700000]
+  ];
+  const payload = { items: rows, generated_at: "2026-12-12T00:00:00Z" };
+  const settlementsSandbox = {
+    window: {},
+    fetch: async () => ({ ok: true, json: async () => payload })
+  };
+  vm.createContext(settlementsSandbox);
+  vm.runInContext(
+    fs.readFileSync(path.join(__dirname, "..", "docs", "settlements.js"), "utf8"),
+    settlementsSandbox,
+    { filename: "docs/settlements.js" }
+  );
+  const SET = settlementsSandbox.window.NIRENGI_SETTLEMENTS;
+  const index = await SET.ensureIndex();
+  assert.equal(index, rows);
+  assert.equal(rows[0].length, 7);
+  assert.equal(rows[0][7], undefined);
 });

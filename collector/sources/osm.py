@@ -35,11 +35,23 @@ AMBULANCE_CAP = 3000
 TRANSPORT_CAP = 8000
 
 # Overpass yoğun saatlerde dakikalarca bekletir. Üç OSM kaynağı aynı grup
-# kilidiyle sırayla çalıştığı için her birine toplam süre bütçesi konur;
-# böylece 20 dakikalık iş akışı sınırı aşılmaz.
-BUDGET_SECONDS = 240
+# kilidiyle sırayla çalıştığı için toplam süre bütçesi paylaşılır; böylece
+# 20 dakikalık iş akışı sınırı aşılmaz ve son kaynak açlığa düşmez.
+BUDGET_SECONDS = 200
+GROUP_BUDGET_SECONDS = 540
 ENDPOINT_TIMEOUT = 120
 ATTEMPTS = 2
+
+_group_deadline: float | None = None
+
+
+def _source_deadline() -> float:
+    """Grup içindeki kaynaklara paylaşılan, kaynak başına üst sınırlı bütçe."""
+    global _group_deadline
+    now = time.monotonic()
+    if _group_deadline is None:
+        _group_deadline = now + GROUP_BUDGET_SECONDS
+    return min(_group_deadline, now + BUDGET_SECONDS)
 
 HOSPITAL_QUERY = (
     "[out:json][timeout:180];" + AREA +
@@ -225,7 +237,7 @@ def _result(features: list[dict], *, note: str, source_url: str = "https://www.o
 
 def collect() -> dict:
     """Hastaneler."""
-    deadline = time.monotonic() + BUDGET_SECONDS
+    deadline = _source_deadline()
     elements, truncated = _overpass(HOSPITAL_QUERY, "hastane", HOSPITAL_CAP, deadline)
     features = _facilities(elements, {"hospital": ("Hastane", "Hastane")})
     if not features:
@@ -245,7 +257,7 @@ def collect_emergency() -> dict:
     features = []
     truncated = False
     failed = []
-    deadline = time.monotonic() + BUDGET_SECONDS
+    deadline = _source_deadline()
 
     parts = (
         (FIRE_QUERY, "itfaiye", FIRE_CAP),
@@ -284,7 +296,7 @@ def collect_emergency() -> dict:
 
 def collect_transport() -> dict:
     """Havalimanı, tren istasyonu, otogar ve iskeleler."""
-    deadline = time.monotonic() + BUDGET_SECONDS
+    deadline = _source_deadline()
     elements, truncated = _overpass(TRANSPORT_QUERY, "ulaşım tesisleri", TRANSPORT_CAP, deadline)
     features = _facilities(elements, TRANSPORT_KINDS)
     if not features:

@@ -1197,10 +1197,9 @@
 
       CFG.LAYERS.forEach(function (layer) {
         var source = sourceOf(layer.sourceId);
-        if (!source || !source.active) {
-          if (source) state.enabled[layer.id] = false;
-          return;
-        }
+        // Kaynak geçici olarak yoksa katmanı zorla kapatma; kullanıcı tercihi
+        // korunur ve kaynak dönünce katman kendiliğinden yüklenir.
+        if (!source || !source.active) return;
         if (!state.enabled[layer.id]) return;
         if (state.stamps[layer.sourceId] !== source.last_success || !state.data[layer.id]) {
           state.stamps[layer.sourceId] = source.last_success;
@@ -1245,6 +1244,8 @@
 
   /* ---------- katman paneli ---------- */
 
+  /* ---------- katman paneli ---------- */
+
   function radarLegendHtml() {
     // Kare saati sabittir; animasyon ilerledikçe panelin yeniden çizilmesi gerekmez.
     var frames = state.radar.frames;
@@ -1273,9 +1274,14 @@
 
   function badgesFor(layer, source, meta, hasData, stale) {
     var badges = "";
-    if (!source || !source.active) {
-      if (!hasData) badges += '<span class="badge badge-off">kapalı</span>';
+    if (!source) {
+      if (!hasData) badges += '<span class="badge badge-off">kaynak yok</span>';
       return badges;
+    }
+    if (!source.active) {
+      // Kaynak geçici olarak yoksa kullanıcı tercihi silinmez; yalnızca rozet
+      // gösterilir. Kaynak dönünce katman yeniden yüklenir.
+      return badges + '<span class="badge badge-off">kapalı</span>';
     }
     if (stale) badges += '<span class="badge badge-stale">eski</span>';
     if (layer.live) {
@@ -1292,7 +1298,8 @@
     if (!list) return;
     var now = Date.now();
 
-    // Yeniden çizim odağı gövdeye düşürmesin; aynı satıra geri verilir.
+    // Yeniden çizim odağı ve kaydırmayı sıfırlamasın.
+    var scrollTop = list.scrollTop;
     var activeEl = document.activeElement;
     var activeRow = activeEl && activeEl.closest ? activeEl.closest(".layer-row") : null;
     var focusLayer = activeRow && list.contains(activeRow) ? activeRow.getAttribute("data-layer") : null;
@@ -1402,6 +1409,7 @@
     });
 
     list.innerHTML = html;
+    list.scrollTop = scrollTop;
 
     if (focusLayer) {
       var again = list.querySelector('.layer-row[data-layer="' + focusLayer + '"] input');

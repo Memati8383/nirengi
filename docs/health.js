@@ -7,6 +7,9 @@
   "use strict";
 
   var TZ = "Europe/Istanbul";
+  // 20 dakikalık toplama turu + GitHub gecikme payı; bu süre aşılırsa
+  // zamanlayıcının durduğu varsayılır.
+  var COLLECTOR_STALE_SECONDS = 5400;
 
   function escapeHtml(value) {
     return String(value == null ? "" : value)
@@ -127,7 +130,8 @@
   function statusOf(entry, now) {
     now = now || Date.now();
     if (!entry) return "err";
-    if (!entry.active) return entry.optional ? "off" : "err";
+    // Bilinçli kapatılan kaynak (not veya optional) hata değil, kapalı sayılır.
+    if (!entry.active) return entry.optional || entry.note ? "off" : "err";
     if (!entry.last_success) return entry.last_error ? "err" : "warn";
     var limit = entry.stale_after_seconds || entry.staleAfter || 3600;
     var t = toTime(entry.last_success);
@@ -191,10 +195,18 @@
     }
     var now = Date.now();
     var counts = { ok: 0, warn: 0, stale: 0, err: 0, off: 0 };
+    // Toplayıcı kalp atışı: 20 dakikalık tur + gecikme payı. 90 dakikadır
+    // koşu yoksa zamanlayıcı durmuş olabilir; panel bunu ayrıca söyler.
+    var lastRun = toTime(manifest.last_run_at);
+    var runAge = lastRun == null ? null : (now - lastRun) / 1000;
+    var collectorStale = runAge != null && runAge > COLLECTOR_STALE_SECONDS;
+    var runText = " · Son koşu: " + (runAge == null ? "bilinmiyor" : fmtAge(manifest.last_run_at, now) + " önce");
     var head = '<div class="health-row health-head">' +
       '<div></div>' +
-      '<div class="health-detail">Son güncelleme: ' + fmtTime(manifest.generated_at) +
-        " · " + manifest.sources.length + " kaynak</div>" +
+      '<div class="health-detail">Son veri değişimi: ' + fmtTime(manifest.generated_at) +
+        runText +
+        " · " + manifest.sources.length + " kaynak" +
+        (collectorStale ? ' · <b>toplayıcı durmuş olabilir</b>' : "") + "</div>" +
       '<div class="health-meta">durum</div>' +
     "</div>";
     var rows = manifest.sources.map(function (entry) {
@@ -202,6 +214,7 @@
       return healthRow(entry, now);
     });
     container.innerHTML = head + rows.join("");
+    counts.collectorStale = collectorStale;
     return counts;
   }
 
@@ -213,6 +226,9 @@
     if (!total) {
       cls += " is-empty";
       label = "veri yok";
+    } else if (counts.collectorStale) {
+      cls += " is-error";
+      label = "toplayıcı durmuş";
     } else if (counts.err > 0) {
       cls += " is-error";
       label = counts.err + " kaynak hata";
@@ -229,7 +245,8 @@
     if (text) text.textContent = label;
     button.title = "Sağlık: " + counts.ok + " çalışıyor, " + counts.stale +
       " eski, " + counts.warn + " uyarı, " + counts.err + " hata, " +
-      counts.off + " kapalı";
+      counts.off + " kapalı" +
+      (counts.collectorStale ? " · toplayıcı 90 dakikadır koşmadı" : "");
   }
 
   window.NIRENGI_UTIL = {

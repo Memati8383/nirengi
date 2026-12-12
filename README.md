@@ -85,7 +85,7 @@ collector/  ──►  docs/data/*.json + manifest.json  ──►  commit  ─�
                                                                     │
 Tarayıcı  ◄────────────────────────────────────────────────────────┘
         │
-        ├── manifest.json (60 sn'de bir yenilenir, sağlık için)
+        ├── manifest.json (her toplama koşusunda yenilenir, sağlık için)
         ├── açık katmanların JSON dosyaları (tembel yüklenir)
         ├── yerleşim dizini (il/ilçe hemen, mahalle görünen il için)
         └── canlı uçlar: RainViewer kareleri, CelesTrak TLE
@@ -113,7 +113,7 @@ Harita dosyaları GeoJSON `FeatureCollection`'dır. Her özellik en az şu alanl
 
 - Koordinatlar `[boylam, enlem]` sırasındadır ve 5 ondalık basamağa yuvarlanır.
 - Sayısal alanlar JSON `number`; boş veya bozuk değerler `null` olur.
-- Tüm zamanlar ISO 8601 UTC ve `Z` sonludur.
+- Tüm zamanlar ISO 8601 UTC ve `Z` sonludur. Günlük tahminlerde tarih alanları (`flood.json` içindeki `time`, `peak_date`) yalnızca `YYYY-MM-DD` biçimindedir; bunlar saat taşımaz.
 - Katmana özel alanlar (`magnitude`, `temperature`, `callsign` vb.) popup'larda kullanılır.
 
 ### Yerleşim dosyaları
@@ -134,7 +134,8 @@ Dosyalar boyut için dizi biçiminde sıkıştırılmıştır; tarayıcı bunlar
 
 | Alan | Anlam |
 | --- | --- |
-| `generated_at` | Manifestin üretildiği an |
+| `generated_at` | Kaynak durumu son değiştiğinde manifestin üretildiği an |
+| `last_run_at` | Son toplama koşusunun anı; her koşuda yenilenir (kalp atışı) |
 | `sources[].id`, `name`, `file` | Kaynak kimliği, görünen ad, veri dosyası |
 | `active` | Kaynak kullanımda mı |
 | `last_success`, `last_error`, `last_error_at` | Son başarılı çekim ve son hata |
@@ -142,6 +143,8 @@ Dosyalar boyut için dizi biçiminde sıkıştırılmıştır; tarayıcı bunlar
 | `failures`, `duration_ms` | Üst üste hata sayısı ve son çekimin süresi |
 | `stale_after_seconds` | Bu yaştan sonra "eski" sayılır |
 | `stale`, `optional`, `note`, `url` | Hesaplanan durum, isteğe bağlılık, not, kaynak bağlantısı |
+
+`generated_at` yalnızca kaynak durumu değiştiğinde ilerler; `last_run_at` her koşuda yenilenir. Sağlık paneli `last_run_at` 90 dakikadan eskiyse "toplayıcı durmuş olabilir" uyarısı verir, böylece "çalıştı ama yeni veri yok" ile "hiç çalışmadı" ayrılır.
 
 Bazı dosyalar GeoJSON dışında özel biçim kullanır:
 
@@ -228,7 +231,7 @@ Bu depoda GitHub'ın `schedule` tetikleyicisi hiç ateşlenmedi: depo oluşturul
 - Zamanlama kaydı API ile devre dışı bırakılıp yeniden etkinleştirildi (kayıt tazelendi), iş akışı yeni bir dosya adıyla (`collect-data.yml`) yeniden tanımlandı.
 - YAML geçerli; aynı depoya eklenen 5 dakikalık bağımsız bir test iş akışı da hiç tetiklenmedi.
 
-Yani sorun cron ifadesinde değil, GitHub tarafındaki zamanlayıcı kaydında. Çözülene kadar veri yalnızca elle (`Actions → veri-toplama → Run workflow`) veya `repository_dispatch` ile yenilenir; site veri yaşını gösterir ve son iyi veriyi silmez.
+Yani sorun cron ifadesinde değil, GitHub tarafındaki zamanlayıcı kaydında. Çözülene kadar veri yalnızca elle (`Actions → veri-toplama → Run workflow`) veya `repository_dispatch` ile yenilenir; site veri yaşını ve son koşu anını gösterir, son iyi veriyi silmez.
 
 ### Dış zamanlayıcı (isteğe bağlı)
 

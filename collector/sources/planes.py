@@ -5,10 +5,12 @@ Bu dosya 15 dakikalık arşivdir; arayüz bunu "arşiv" olarak etiketler ve
 her uçağın görülme yaşını popup'ta gösterir.
 
 adsb.lol tamamen düşerse anahtarsız OpenSky anonim uç noktası denenir.
-İki kaynak da yoksa main.py son iyi dosyayı silmez.
+Merkezlerin çoğu yanıt vermezse yedek daha erken devreye girer; yedek de
+yoksa main.py son iyi dosyayı silmez.
 """
 from __future__ import annotations
 
+import time
 from datetime import datetime, timedelta, timezone
 
 from collector import http, schema
@@ -27,6 +29,8 @@ CENTERS = [
     ("Gaziantep", 37.07, 37.38),
 ]
 RADIUS_NM = 180
+# adsb.lol tamamen düşükken 10 merkez x 15 sn x 2 deneme koşuyu uzatmasın.
+ADSB_BUDGET_SECONDS = 75
 
 OPENSKY_URL = "https://opensky-network.org/api/states/all"
 OPENSKY_BBOX = {"lamin": 35.8, "lomin": 25.6, "lamax": 42.3, "lomax": 44.8}
@@ -34,10 +38,18 @@ OPENSKY_BBOX = {"lamin": 35.8, "lomin": 25.6, "lamax": 42.3, "lomax": 44.8}
 
 def _adsb_seen(errors: list[str]) -> dict:
     seen = {}
+    deadline = time.monotonic() + ADSB_BUDGET_SECONDS
     for name, lat, lon in CENTERS:
+        remaining = deadline - time.monotonic()
+        if remaining <= 2:
+            errors.append("adsb.lol: süre bütçesi doldu")
+            break
         try:
-            payload = http.get_json(URL.format(lat=f"{lat:.3f}", lon=f"{lon:.3f}", radius=RADIUS_NM),
-                                    timeout=15)
+            payload = http.get_json(
+                URL.format(lat=f"{lat:.3f}", lon=f"{lon:.3f}", radius=RADIUS_NM),
+                timeout=int(min(15, max(3, remaining))),
+                retries=1,
+            )
         except Exception as exc:  # noqa: BLE001 - tek merkez düşerse diğerleri sürer
             errors.append(f"{name}: {exc}")
             continue
@@ -88,11 +100,16 @@ def collect() -> dict:
     source = "adsb.lol"
     source_url = "https://adsb.lol/"
 
-    if not seen:
+    # Merkezlerin yarısından fazlası düştüyse kısmi sonuçla yetinme; yedeği
+    # dene. Yedek de düşerse elimizdeki kısmi veri yine yayınlanır.
+    partial = bool(seen) and len(errors) >= max(1, len(CENTERS) // 2)
+    if not seen or partial:
         try:
-            seen = _opensky_seen()
-            source = "OpenSky"
-            source_url = "https://opensky-network.org/"
+            fallback = _opensky_seen()
+            if fallback:
+                seen = fallback
+                source = "OpenSky"
+                source_url = "https://opensky-network.org/"
         except Exception as exc:  # noqa: BLE001 - yedeğin de düşmesi normal hata yoludur
             errors.append(f"OpenSky: {exc}")
 
@@ -135,11 +152,13 @@ def collect() -> dict:
         stale_seconds=1800,
     )
     note = None
-    if errors:
+    if source == "OpenSky":
+        note = "adsb.lol yedeği: OpenSky kullanıldı"
+    elif errors:
         note = f"{len(errors)} merkez alınamadı; diğerleri kullanıldı"
     return {
         "data": data,
         "count": len(features),
-        "note": note or (f"{source} yedeği kullanıldı" if source != "adsb.lol" else None),
+        "note": note,
         "source_url": source_url,
     }

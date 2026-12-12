@@ -78,6 +78,37 @@ class CooldownTest(unittest.TestCase):
         self.assertEqual(entry["count"], 3)
         self.assertTrue(status.startswith("beklemede"), status)
 
+    def test_cooldown_refreshes_stale_flag(self):
+        spec = _spec(collector=lambda: {"count": 1}, failure_cooldown=1800)
+        prev = {
+            "id": "test",
+            "last_success": "2020-01-01T00:00:00Z",
+            "last_error_at": M.schema.iso(),
+            "failures": 1,
+            "count": 7,
+            "stale": False,
+        }
+        entry, status = M.run_source(spec, prev, force=False)
+        self.assertTrue(status.startswith("beklemede"), status)
+        self.assertTrue(entry["stale"])
+
+
+class ManifestTest(unittest.TestCase):
+    def test_unchanged_sources_keep_generated_at(self):
+        old = {"generated_at": "2026-01-01T00:00:00Z", "sources": [{"id": "a", "count": 1}]}
+        manifest, changed = M.build_manifest(old, [{"id": "a", "count": 1}])
+        self.assertFalse(changed)
+        self.assertEqual(manifest["generated_at"], old["generated_at"])
+        self.assertTrue(manifest["last_run_at"].endswith("Z"))
+        self.assertEqual(manifest["site"], "nirengi")
+
+    def test_changed_sources_advance_generated_at(self):
+        old = {"generated_at": "2026-01-01T00:00:00Z", "sources": [{"id": "a", "count": 1}]}
+        manifest, changed = M.build_manifest(old, [{"id": "a", "count": 2}])
+        self.assertTrue(changed)
+        self.assertNotEqual(manifest["generated_at"], old["generated_at"])
+        self.assertTrue(manifest["last_run_at"].endswith("Z"))
+
 
 class DryRunTest(unittest.TestCase):
     def test_dry_run_writes_nothing(self):

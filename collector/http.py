@@ -99,11 +99,18 @@ def _open(req: urllib.request.Request, timeout: int):
     return opener.open(req, timeout=timeout)
 
 
-def _read_limited(resp, max_bytes: int) -> bytes:
-    """Gövdeyi parça parça oku; sınırı aşınca FetchError at."""
+def _read_limited(resp, max_bytes: int, deadline: float | None = None) -> bytes:
+    """Gövdeyi parça parça oku; sınırı veya toplam süreyi aşınca FetchError at.
+
+    Soket zaman aşımı her okuma içindir; çok yavaş damlatan bir sunucu tek
+    başına onu aşamaz ama toplam süreyi uzatabilir. `deadline` (monotonic)
+    verilirse okumalar arasında bu sınır da denetlenir.
+    """
     chunks: list[bytes] = []
     total = 0
     while True:
+        if deadline is not None and time.monotonic() > deadline:
+            raise FetchError("yanıt toplam süre sınırını aştı")
         chunk = resp.read(64 * 1024)
         if not chunk:
             break
@@ -154,11 +161,19 @@ def get(
     data: bytes | None = None,
     method: str | None = None,
     max_bytes: int = DEFAULT_MAX_BYTES,
+    total_timeout: float | None = None,
 ) -> bytes | str:
-    """GET isteği atar. 2 deneme, üstel geri çekilme, sıkıştırma desteği."""
+    """GET isteği atar. 2 deneme, üstel geri çekilme, sıkıştırma desteği.
+
+    `total_timeout`, tüm denemelerin toplam duvar saati bütçesidir; verilmezse
+    `timeout * retries` kullanılır. Böylece yavaş damlatan bir sunucu tek bir
+    isteği dakikalarca açık tutamaz.
+    """
     target = _with_params(url, params)
     _validate_url(target)
     max_bytes = max(1024, int(max_bytes))
+    budget = float(total_timeout) if total_timeout is not None else float(timeout) * max(1, retries)
+    deadline = time.monotonic() + max(1.0, budget)
     hdrs = {
         "User-Agent": USER_AGENT,
         "Accept": "*/*",
@@ -169,10 +184,15 @@ def get(
 
     last_error = "bilinmeyen hata"
     for attempt in range(max(1, retries)):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            last_error = "toplam süre sınırı aşıldı"
+            break
+        attempt_timeout = max(1, int(min(timeout, remaining)))
         try:
             req = urllib.request.Request(target, data=data, headers=hdrs, method=method)
-            with _open(req, timeout) as resp:
-                raw = _read_limited(resp, max_bytes)
+            with _open(req, attempt_timeout) as resp:
+                raw = _read_limited(resp, max_bytes, deadline)
                 enc = (resp.headers.get("Content-Encoding") or "").lower()
                 if enc in ("gzip", "deflate"):
                     raw = _decompress_limited(raw, enc, max_bytes)
@@ -200,7 +220,11 @@ def get(
             last_error = f"istek hatası: {exc}"
 
         if attempt < retries - 1:
-            time.sleep(min(8.0, (2 ** attempt) + random.random() * 0.4))
+            remaining = deadline - time.monotonic()
+            if remaining <= 1:
+                last_error = "toplam süre sınırı aşıldı"
+                break
+            time.sleep(min(8.0, (2 ** attempt) + random.random() * 0.4, remaining - 0.5))
 
     raise FetchError(f"{target} alınamadı ({last_error})")
 

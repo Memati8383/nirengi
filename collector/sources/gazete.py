@@ -122,6 +122,10 @@ def collect() -> dict:
 
     sections = [s for s in parser.sections if s["items"]]
     if not sections:
+        # Sayfa geldi ama beklenen sınıflar yoksa HTML yapısı değişmiş
+        # olabilir; bunu "bugün fihrist yok"tan ayır.
+        if "fihrist" not in text.lower():
+            raise RuntimeError("Resmî Gazete fihristi tanınmadı (sayfa yapısı değişmiş olabilir)")
         raise RuntimeError("Resmî Gazete fihristi boş")
 
     total = sum(len(s["items"]) for s in sections)

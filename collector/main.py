@@ -307,6 +307,12 @@ def build_entry(spec: dict, prev: dict) -> dict:
 
 
 def finish_entry(entry: dict) -> dict:
+    """Manifestteki `stale` alanını günceller.
+
+    Not: bu alan anlık görüntüdür; arayüz yaşı `last_success` üzerinden
+    yeniden hesaplar. Yine de manifesti okuyan dış tüketiciler için erken
+    dönüşlerde de tazelenir.
+    """
     age = schema.now_utc().timestamp() - _parse_epoch(entry.get("last_success"))
     entry["stale"] = bool(not entry.get("last_success") or age > entry.get("stale_after_seconds", 3600))
     return entry
@@ -347,7 +353,9 @@ def run_source(spec: dict, prev: dict, *, force: bool, dry_run: bool = False) ->
     if not force and last_success:
         age = schema.now_utc().timestamp() - _parse_epoch(last_success)
         if age < min_interval:
-            return prev, f"beklemede ({int(age)}s / {min_interval}s)"
+            # Erken dönüşte de stale yeniden hesaplanır; aksi halde manifest
+            # eski veriyi "taze" göstermeye devam eder.
+            return finish_entry(prev), f"beklemede ({int(age)}s / {min_interval}s)"
 
     # Sürekli düşen kaynağı her turda yeniden denemek koşuyu uzatır ve
     # kaynağı gereksiz yorar. Varsayılan 30 dakikalık bekleme, üst üste
@@ -358,7 +366,7 @@ def run_source(spec: dict, prev: dict, *, force: bool, dry_run: bool = False) ->
     if not force and cooldown and prev.get("last_error_at"):
         age = schema.now_utc().timestamp() - _parse_epoch(prev["last_error_at"])
         if age < cooldown:
-            return prev, f"beklemede (hata {int(age)}s / {cooldown}s)"
+            return finish_entry(prev), f"beklemede (hata {int(age)}s / {cooldown}s)"
 
     started = time.perf_counter()
     lock = _group_lock(spec["group"]) if spec.get("group") else None
@@ -400,6 +408,25 @@ def run_source(spec: dict, prev: dict, *, force: bool, dry_run: bool = False) ->
 
 def json_sources(value) -> str:
     return json.dumps(value or [], ensure_ascii=False, sort_keys=True)
+
+
+def build_manifest(old_manifest: dict, sources: list[dict]) -> tuple[dict, bool]:
+    """Manifesti üretir ve kaynak durumunun değişip değişmediğini döndürür.
+
+    `generated_at` yalnızca kaynak durumu değiştiğinde ilerler; "son veri
+    değişimi" anlamını korur. `last_run_at` ise her koşuda yenilenir, böylece
+    sağlık paneli "toplayıcı hiç çalışmadı" ile "çalıştı ama yeni veri yok"
+    durumunu ayırabilir.
+    """
+    now = schema.iso()
+    content_changed = json_sources(old_manifest.get("sources")) != json_sources(sources)
+    generated_at = now if content_changed else (old_manifest.get("generated_at") or now)
+    return {
+        "site": "nirengi",
+        "generated_at": generated_at,
+        "last_run_at": now,
+        "sources": sources,
+    }, content_changed
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -493,27 +520,17 @@ def main(argv: list[str] | None = None) -> int:
             order.append(source_id)
 
     sources = [new_entries[source_id] for source_id in order]
-    manifest = {
-        "site": "nirengi",
-        "generated_at": old_manifest.get("generated_at") or schema.iso(),
-        "sources": sources,
-    }
-
-    content_changed = json_sources(old_manifest.get("sources")) != json_sources(sources)
-    if content_changed or not MANIFEST_PATH.exists():
-        manifest["generated_at"] = schema.iso()
-    else:
-        manifest["generated_at"] = old_manifest.get("generated_at")
+    manifest, content_changed = build_manifest(old_manifest, sources)
 
     if args.dry_run:
         print(f"[dry-run] {len(sources)} kaynak, değişiklik: {content_changed}")
         return 0
 
-    if content_changed or not MANIFEST_PATH.exists():
-        schema.write_json(MANIFEST_PATH, manifest)
-        print(f"manifest yazıldı: {MANIFEST_PATH} ({len(sources)} kaynak)")
-    else:
-        print("değişiklik yok")
+    # Manifest her koşuda yazılır: `last_run_at` kalp atışıdır. İçerik
+    # değişmediyse `generated_at` yerinde kalır, böylece iki zaman ayrı kalır.
+    schema.write_json(MANIFEST_PATH, manifest)
+    state = "içerik değişti" if content_changed else "içerik aynı"
+    print(f"manifest yazıldı: {MANIFEST_PATH} ({len(sources)} kaynak, {state})")
     return 0
 
 

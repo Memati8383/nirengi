@@ -9,6 +9,7 @@ import gzip
 import io
 import socket
 import sys
+import time
 import unittest
 import zlib
 from pathlib import Path
@@ -81,6 +82,10 @@ class LimitedReadTest(unittest.TestCase):
     def test_raises_when_body_exceeds_limit(self):
         with self.assertRaises(http.FetchError):
             http._read_limited(io.BytesIO(b"x" * 1000), 64)
+
+    def test_raises_when_total_deadline_passed(self):
+        with self.assertRaises(http.FetchError):
+            http._read_limited(io.BytesIO(b"abc"), 10, time.monotonic() - 1)
 
 
 class DecompressTest(unittest.TestCase):
