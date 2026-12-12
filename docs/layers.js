@@ -150,29 +150,12 @@
     { id: "gazete", file: "gazete.json", staleAfter: 43200, sourceName: "Resmî Gazete" }
   ];
 
-  // Hava katmanı yüklenemezse arama yine çalışsın diye küçük yedek liste.
-  var FALLBACK_PROVINCES = [
-    { name: "İstanbul", lat: 41.01, lon: 28.98 },
-    { name: "Ankara", lat: 39.93, lon: 32.86 },
-    { name: "İzmir", lat: 38.42, lon: 27.14 },
-    { name: "Adana", lat: 37.0, lon: 35.32 },
-    { name: "Antalya", lat: 36.9, lon: 30.71 },
-    { name: "Bursa", lat: 40.19, lon: 29.06 },
-    { name: "Diyarbakır", lat: 37.91, lon: 40.24 },
-    { name: "Erzurum", lat: 39.9, lon: 41.27 },
-    { name: "Gaziantep", lat: 37.07, lon: 37.38 },
-    { name: "Trabzon", lat: 41.0, lon: 39.72 },
-    { name: "Van", lat: 38.49, lon: 43.38 },
-    { name: "Samsun", lat: 41.29, lon: 36.33 }
-  ];
-
   window.NIRENGI = {
     MAP_STYLES: MAP_STYLES,
     ICONS: ICONS,
     LAYERS: LAYERS,
     GROUPS: GROUPS,
     SIDE_SOURCES: SIDE_SOURCES,
-    FALLBACK_PROVINCES: FALLBACK_PROVINCES,
     MAP_CENTER: [35.0, 39.0],
     MAP_ZOOM: 5.5
   };

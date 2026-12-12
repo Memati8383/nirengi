@@ -176,7 +176,7 @@
             (LABELS[status] || status) + "</span>" +
         "</div>" + detail +
       "</div>" +
-      '<div class="health-meta"><b>' + (entry.count != null ? entry.count : "—") +
+      '<div class="health-meta"><b>' + (entry.count != null ? escapeHtml(entry.count) : "—") +
         "</b> kayıt<br>" + fmtAge(entry.last_success, now) + " önce" +
         (entry.duration_ms ? "<br>" + Math.round(entry.duration_ms / 1000) + " sn" : "") +
         "</div>" +

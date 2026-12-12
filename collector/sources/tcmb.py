@@ -21,9 +21,7 @@ def _date(value: str | None) -> str | None:
 
 def collect() -> dict:
     raw = http.get_bytes(URL, timeout=20, max_bytes=4 * 1024 * 1024)
-    upper = raw.upper()
-    if b"<!DOCTYPE" in upper or b"<!ENTITY" in upper:
-        raise RuntimeError("TCMB XML beklenmeyen DTD/entity içeriyor")
+    schema.reject_xml_entities(raw)
     root = ET.fromstring(raw)
 
     rates = {}

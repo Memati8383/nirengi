@@ -38,6 +38,7 @@
     meta: {},
     errors: {},
     enabled: {},
+    hitIds: null,
     theme: "dark",
     popup: null,
     booted: false,
@@ -213,6 +214,9 @@
 
   function renderAllLayers() {
     if (!state.map || !state.styleReady) return;
+    // Katman kümesi değişebilir; hover/click için tutulan kimlik listesi
+    // burada geçersiz kılınır, bir sonraki olayda yeniden hesaplanır.
+    state.hitIds = null;
     DRAW_ORDER.forEach(function (id) {
       var layer = layerOf(id);
       if (!layer) return;
@@ -689,7 +693,10 @@
     map.addImage("plane-symbol", ctx.getImageData(0, 0, size, size), { sdf: true });
   }
 
+  // Sorgulanabilir katman kimlikleri yalnızca katman kümesi değişince
+  // yenilenir; mousemove sırasında 19 katmanın tanımını yeniden taramaz.
   function interactiveLayerIds() {
+    if (state.hitIds) return state.hitIds;
     var ids = [];
     CFG.LAYERS.forEach(function (layer) {
       if (!state.enabled[layer.id] || !state.data[layer.id]) return;
@@ -697,6 +704,7 @@
         if (state.map.getLayer(spec.id)) ids.push(spec.id);
       });
     });
+    state.hitIds = ids;
     return ids;
   }
 
@@ -1696,6 +1704,23 @@
       toggle.setAttribute("aria-expanded", open ? "true" : "false");
       toggle.setAttribute("aria-label", open ? "Paneli kapat" : "Paneli aç");
     }
+    syncSheetInert(open);
+  }
+
+  // Mobilde kapalı panel yalnızca görsel olarak kırpılır (max-height: 0);
+  // içerik klavye ve ekran okuyucu için de devre dışı olmalı. Masaüstünde
+  // panel her zaman açıktır, dokunulmaz.
+  function syncSheetInert(open) {
+    var body = document.querySelector("#bottom-panel .tab-body");
+    if (!body) return;
+    var hidden = window.innerWidth <= 860 && !open;
+    if (hidden) {
+      body.setAttribute("inert", "");
+      body.setAttribute("aria-hidden", "true");
+    } else {
+      body.removeAttribute("inert");
+      body.removeAttribute("aria-hidden");
+    }
   }
 
   function bindTabs() {
@@ -2231,6 +2256,7 @@
         setSheet(true);
       } else {
         syncInert();
+        syncSheetInert($("bottom-panel").classList.contains("is-open"));
       }
     });
     if (mq.addEventListener) mq.addEventListener("change", syncInert);
@@ -2247,7 +2273,7 @@
     bindHealthModal();
     bindLayerPanel();
     bindMobile();
-    if (window.innerWidth > 860) setSheet(true);
+    setSheet(window.innerWidth > 860);
   }
 
   /* ---------- yaşam döngüsü ---------- */
@@ -2303,6 +2329,8 @@
 
     loadManifest(true).then(renderTabs);
     setInterval(function () { loadManifest(false); }, REFRESH_MS);
+    // Arama dizinini boşta önceden yükle; ilk tuşta indirme beklemesi olmasın.
+    if (SET && SET.prefetchIndex) SET.prefetchIndex();
 
     // Hata ayıklama ve sağlık kontrolü için iç durumu paylaş (gizli veri yok).
     window.NIRENGI_APP = state;

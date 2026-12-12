@@ -52,6 +52,7 @@ def _level(index: float) -> str:
 
 def collect() -> dict:
     raw = http.get_bytes(URL, timeout=25, headers={"Accept": "application/xml"})
+    schema.reject_xml_entities(raw)
     root = ET.fromstring(raw)
 
     history: list[dict] = []

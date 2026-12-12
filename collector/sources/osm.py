@@ -24,28 +24,45 @@ FALLBACK_URL_2 = "https://overpass.private.coffee/api/interpreter"
 # Türkiye'nin OSM idari sınırına (ISO3166-1=TR) kısıtlanır.
 AREA = 'area["ISO3166-1"="TR"][admin_level=2]->.tr;'
 
+# Her sorgunun kendi tavanı vardır. Overpass yanıtı bu sayıya ulaşırsa
+# sonuç kesilmiş sayılır ve manifest notuna "üst sınır" yazılır; tavan,
+# sorgudaki `out` sayısıyla aynı olmalıdır.
+HOSPITAL_CAP = 4000
+FIRE_CAP = 4000
+POLICE_NODE_CAP = 5000
+POLICE_WAY_CAP = 5000
+AMBULANCE_CAP = 3000
+TRANSPORT_CAP = 8000
+
+# Overpass yoğun saatlerde dakikalarca bekletir. Üç OSM kaynağı aynı grup
+# kilidiyle sırayla çalıştığı için her birine toplam süre bütçesi konur;
+# böylece 20 dakikalık iş akışı sınırı aşılmaz.
+BUDGET_SECONDS = 240
+ENDPOINT_TIMEOUT = 120
+ATTEMPTS = 2
+
 HOSPITAL_QUERY = (
     "[out:json][timeout:180];" + AREA +
     'nwr["amenity"="hospital"](area.tr);'
-    "out center 4000;"
+    f"out center {HOSPITAL_CAP};"
 )
 
 FIRE_QUERY = (
     "[out:json][timeout:180];" + AREA +
     'nwr["amenity"="fire_station"](area.tr);'
-    "out center 4000;"
+    f"out center {FIRE_CAP};"
 )
 
 POLICE_NODES_QUERY = (
     "[out:json][timeout:180];" + AREA +
     'node["amenity"="police"](area.tr);'
-    "out 5000;"
+    f"out {POLICE_NODE_CAP};"
 )
 
 POLICE_WAYS_QUERY = (
     "[out:json][timeout:180];" + AREA +
     'way["amenity"="police"](area.tr);'
-    "out center 5000;"
+    f"out center {POLICE_WAY_CAP};"
 )
 
 AMBULANCE_QUERY = (
@@ -54,7 +71,7 @@ AMBULANCE_QUERY = (
     'node["amenity"="ambulance_station"](area.tr);'
     'way["emergency"="ambulance_station"](area.tr);'
     'way["amenity"="ambulance_station"](area.tr);'
-    ");out center 3000;"
+    f");out center {AMBULANCE_CAP};"
 )
 
 TRANSPORT_QUERY = (
@@ -63,10 +80,8 @@ TRANSPORT_QUERY = (
     'nwr["railway"="station"](area.tr);'
     'nwr["amenity"="bus_station"](area.tr);'
     'nwr["amenity"="ferry_terminal"](area.tr);'
-    ");out center 8000;"
+    f");out center {TRANSPORT_CAP};"
 )
-
-MAX_ITEMS = 8000
 
 EMERGENCY_KINDS = {
     "fire_station": ("İtfaiye", "fire_station"),
@@ -95,20 +110,31 @@ def _element_point(element: dict) -> tuple[float, float] | None:
     return None
 
 
-def _overpass(query: str, label: str) -> tuple[list[dict], bool]:
-    """Sorguyu üç uçta, üç turda dener. (elements, kesildi) döner.
+def _overpass(query: str, label: str, cap: int, deadline: float) -> tuple[list[dict], bool]:
+    """Sorguyu iki turda, üç uçta dener. (elements, kesildi) döner.
 
-    Overpass yoğun saatlerde 502 döndürür; bu yüzden başarısız turdan sonra
-    beklenir ve sıradaki uç denenir. Başarılı yanıt hemen kullanılır.
+    `deadline` `time.monotonic()` cinsinden mutlak süredir. Overpass yoğun
+    saatlerde 502 döndürür; başarısız turdan sonra beklenir ve sıradaki uç
+    denenir. Bütçe dolunca hata verilir, böylece tek kaynak tüm koşuyu
+    bekletmez.
     """
     body = ("data=" + urllib.parse.quote(query)).encode()
     headers = {"Content-Type": "application/x-www-form-urlencoded"}
     last_error = "bilinmeyen hata"
-    for attempt in range(3):
+    for attempt in range(ATTEMPTS):
         for endpoint in (URL, FALLBACK_URL, FALLBACK_URL_2):
+            remaining = deadline - time.monotonic()
+            if remaining < 20:
+                raise RuntimeError(
+                    f"Overpass {label} alınamadı (süre bütçesi doldu; {last_error})"
+                )
             try:
                 payload = http.get_json(
-                    endpoint, data=body, headers=headers, timeout=300, retries=1
+                    endpoint,
+                    data=body,
+                    headers=headers,
+                    timeout=int(min(ENDPOINT_TIMEOUT, remaining)),
+                    retries=1,
                 )
             except Exception as exc:  # noqa: BLE001 - FetchError ve ağ hataları
                 last_error = str(exc)
@@ -116,11 +142,14 @@ def _overpass(query: str, label: str) -> tuple[list[dict], bool]:
                 continue
             elements = (payload or {}).get("elements")
             if isinstance(elements, list):
-                time.sleep(8)
-                return elements, len(elements) >= MAX_ITEMS
+                time.sleep(2)
+                return elements, len(elements) >= cap
             last_error = "yanıt elements içermiyor"
             time.sleep(2)
-        time.sleep(12 + attempt * 8)
+        # Turlar arası bekleme yalnızca bütçe yeterliyse yapılır.
+        pause = deadline - time.monotonic()
+        if pause > 40:
+            time.sleep(min(12 + attempt * 8, pause - 30))
     raise RuntimeError(f"Overpass {label} alınamadı ({last_error})")
 
 
@@ -196,13 +225,14 @@ def _result(features: list[dict], *, note: str, source_url: str = "https://www.o
 
 def collect() -> dict:
     """Hastaneler."""
-    elements, truncated = _overpass(HOSPITAL_QUERY, "hastane")
+    deadline = time.monotonic() + BUDGET_SECONDS
+    elements, truncated = _overpass(HOSPITAL_QUERY, "hastane", HOSPITAL_CAP, deadline)
     features = _facilities(elements, {"hospital": ("Hastane", "Hastane")})
     if not features:
         raise RuntimeError("OSM sorgusu hastane döndürmedi")
     note = f"{len(features)} hastane · OSM ODbL"
     if truncated:
-        note += " · ilk 8000 kayıt"
+        note += f" · ilk {HOSPITAL_CAP} kayıt"
     return _result(features, note=note)
 
 
@@ -215,16 +245,17 @@ def collect_emergency() -> dict:
     features = []
     truncated = False
     failed = []
+    deadline = time.monotonic() + BUDGET_SECONDS
 
     parts = (
-        (FIRE_QUERY, "itfaiye"),
-        (POLICE_NODES_QUERY, "polis düğümleri"),
-        (POLICE_WAYS_QUERY, "polis binaları"),
-        (AMBULANCE_QUERY, "ambulans"),
+        (FIRE_QUERY, "itfaiye", FIRE_CAP),
+        (POLICE_NODES_QUERY, "polis düğümleri", POLICE_NODE_CAP),
+        (POLICE_WAYS_QUERY, "polis binaları", POLICE_WAY_CAP),
+        (AMBULANCE_QUERY, "ambulans", AMBULANCE_CAP),
     )
-    for query, label in parts:
+    for query, label, cap in parts:
         try:
-            elements, cut = _overpass(query, label)
+            elements, cut = _overpass(query, label, cap, deadline)
         except RuntimeError as exc:
             failed.append(label)
             print(f"uyarı: {exc}", file=sys.stderr)
@@ -253,7 +284,8 @@ def collect_emergency() -> dict:
 
 def collect_transport() -> dict:
     """Havalimanı, tren istasyonu, otogar ve iskeleler."""
-    elements, truncated = _overpass(TRANSPORT_QUERY, "ulaşım tesisleri")
+    deadline = time.monotonic() + BUDGET_SECONDS
+    elements, truncated = _overpass(TRANSPORT_QUERY, "ulaşım tesisleri", TRANSPORT_CAP, deadline)
     features = _facilities(elements, TRANSPORT_KINDS)
     if not features:
         raise RuntimeError("OSM sorgusu ulaşım tesisi döndürmedi")

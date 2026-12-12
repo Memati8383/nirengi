@@ -105,6 +105,22 @@
     return indexPromise;
   }
 
+  // Arama dizini 2 MB'ı aşar; ilk tuş vuruşunda indirmeye başlamak yerine
+  // sayfa boşta kaldığında önceden yüklenir. Kullanıcı tasarruf modundaysa
+  // veya bağlantı 2G ise istek yapılmaz.
+  function prefetchIndex() {
+    if (index || indexPromise) return;
+    var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    if (conn) {
+      if (conn.saveData) return;
+      var type = String(conn.effectiveType || "");
+      if (type === "slow-2g" || type === "2g") return;
+    }
+    function run() { ensureIndex().catch(function () {}); }
+    if (window.requestIdleCallback) window.requestIdleCallback(run, { timeout: 5000 });
+    else setTimeout(run, 2000);
+  }
+
   function provinceFeature(item) {
     return {
       type: "Feature",
@@ -342,6 +358,7 @@
   window.NIRENGI_SETTLEMENTS = {
     ensureCore: ensureCore,
     ensureIndex: ensureIndex,
+    prefetchIndex: prefetchIndex,
     featuresFor: featuresFor,
     unitsFor: unitsFor,
     search: search,

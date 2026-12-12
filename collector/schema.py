@@ -91,6 +91,17 @@ def safe_url(value, base: str | None = None) -> str:
     return absolute
 
 
+def reject_xml_entities(raw: bytes) -> None:
+    """XML gövdesindeki entity tanımlarını reddeder (billion laughs).
+
+    ElementTree dış DTD'yi indirmez ama iç entity tanımlarını genişletir;
+    kaynaktan gelen XML bu yüzden ham bayt üzerinde denetlenir.
+    """
+    upper = raw.upper()
+    if b"<!DOCTYPE" in upper or b"<!ENTITY" in upper:
+        raise RuntimeError("XML beklenmeyen DTD/entity içeriyor")
+
+
 def read_json(path: Path, default=None):
     try:
         with open(path, "r", encoding="utf-8") as fh:
@@ -106,7 +117,9 @@ def write_json(path: Path, payload) -> bool:
     text = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
     try:
         old = path.read_text(encoding="utf-8")
-        if old == text:
+        # Dosya her zaman sonunda "\n" ile yazılır; karşılaştırmada bunu
+        # yok say, aksi halde içerik aynı olsa da her turda yeniden yazılır.
+        if old.rstrip("\n") == text:
             return False
     except OSError:
         pass

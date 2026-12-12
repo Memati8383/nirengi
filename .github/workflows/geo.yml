@@ -49,4 +49,14 @@ jobs:
             exit 0
           fi
           git commit -m "chore(data): yerleşim dizini güncellemesi [skip ci]"
-          git push
+          for attempt in 1 2 3; do
+            if git push; then
+              echo "yerleşim dizini gönderildi"
+              exit 0
+            fi
+            echo "push reddedildi, yeniden deneniyor ($attempt/3)"
+            git fetch origin main
+            git rebase origin/main || { git rebase --abort; exit 1; }
+            sleep 3
+          done
+          exit 1

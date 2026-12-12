@@ -132,5 +132,24 @@ class ConcurrencyTest(unittest.TestCase):
         self.assertEqual(state["peak"], 3)
 
 
+class WriteJsonTest(unittest.TestCase):
+    def test_unchanged_payload_is_not_rewritten(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "veri.json"
+            payload = {"a": 1, "b": "çğış"}
+            self.assertTrue(M.schema.write_json(path, payload))
+            first = path.read_bytes()
+            self.assertTrue(first.endswith(b"\n"))
+            self.assertFalse(M.schema.write_json(path, payload))
+            self.assertEqual(path.read_bytes(), first)
+
+    def test_changed_payload_is_rewritten(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "veri.json"
+            self.assertTrue(M.schema.write_json(path, {"a": 1}))
+            self.assertTrue(M.schema.write_json(path, {"a": 2}))
+            self.assertIn(b'"a":2', path.read_bytes())
+
+
 if __name__ == "__main__":
     unittest.main()

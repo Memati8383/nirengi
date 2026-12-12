@@ -1,6 +1,6 @@
 User-agent: *
 Allow: /
-Disallow: /data/settlements/units/
+Disallow: /data/
 
 # Arama motorları yalnızca ana sayfayı tarar; veri dosyaları istemci tarafında
 # isteğe bağlı yüklenir ve dizinlenmesi gerekmez.

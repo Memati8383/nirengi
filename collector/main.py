@@ -318,6 +318,9 @@ def run_source(spec: dict, prev: dict, *, force: bool, dry_run: bool = False) ->
     """Tek kaynağı çalıştırır; manifest girdisi ve insan okur durum döner."""
     entry = build_entry(spec, prev)
 
+    # Anahtarlı kaynak yuvası: bugün hiçbir kaynak `requires_env` kullanmıyor.
+    # İleride anahtar gerektiren bir kaynak eklenirse anahtar yokken sessizce
+    # atlanır ve katman gizlenir.
     if spec.get("optional") and spec.get("requires_env"):
         import os
 

@@ -1,14 +1,25 @@
 """Kaynak ayrıştırma ve URL doğrulama testleri (stdlib unittest, ağ kullanmaz)."""
 from __future__ import annotations
 
+import json
 import sys
+import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from collector import schema  # noqa: E402
-from collector.sources import gazete  # noqa: E402
+from collector.provinces import PROVINCES  # noqa: E402
+from collector.sources import gazete, osm  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def _fold(text: str) -> str:
+    """Ad karşılaştırması için aksanları sadeleştirir (Hakkâri = Hakkari)."""
+    return text.translate(str.maketrans("çğıöşüâîû", "cgiosuaiu")).lower()
 
 
 class SafeUrlTest(unittest.TestCase):
@@ -69,6 +80,56 @@ class GazetteTest(unittest.TestCase):
         parser.feed('<div class="html-title">Birinci B\u00f6l\u00fcm</div>')
         parser.close()
         self.assertIsNone(parser.issue_no)
+
+
+class ProvinceCoordinateTest(unittest.TestCase):
+    """Hava durumu ve hava kalitesi bu koordinatları "il merkezi" diye kullanır."""
+
+    def test_every_coordinate_inside_its_own_bbox(self):
+        path = ROOT / "docs" / "data" / "settlements" / "provinces.json"
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        reference = {_fold(item["name"]): item for item in payload["provinces"]}
+        self.assertEqual(len(PROVINCES), 81)
+        checked = 0
+        for name, lat, lon in PROVINCES:
+            item = reference.get(_fold(name))
+            self.assertIsNotNone(item, f"yerleşim dizininde bulunamadı: {name}")
+            west, south, east, north = item["bbox"]
+            self.assertTrue(
+                west - 0.02 <= lon <= east + 0.02
+                and south - 0.02 <= lat <= north + 0.02,
+                f"{name} kendi bbox'ının dışında: {lat}, {lon}",
+            )
+            checked += 1
+        self.assertEqual(checked, 81)
+
+
+class XmlEntityTest(unittest.TestCase):
+    def test_accepts_plain_xml(self):
+        schema.reject_xml_entities(b'<?xml version="1.0"?><root><a>1</a></root>')
+
+    def test_rejects_internal_entities(self):
+        with self.assertRaises(RuntimeError):
+            schema.reject_xml_entities(
+                b'<!DOCTYPE lolz [<!ENTITY lol "lol">]><lolz>&lol;</lolz>'
+            )
+
+
+class OverpassCapTest(unittest.TestCase):
+    def _overpass(self, count: int, cap: int):
+        with mock.patch.object(
+            osm.http, "get_json", return_value={"elements": [{}] * count}
+        ), mock.patch.object(osm.time, "sleep", return_value=None):
+            return osm._overpass("sorgu", "test", cap, time.monotonic() + 60)
+
+    def test_marks_truncated_when_cap_reached(self):
+        elements, cut = self._overpass(10, 10)
+        self.assertEqual(len(elements), 10)
+        self.assertTrue(cut)
+
+    def test_not_truncated_below_cap(self):
+        _, cut = self._overpass(9, 10)
+        self.assertFalse(cut)
 
 
 if __name__ == "__main__":
