@@ -284,7 +284,6 @@ html[data-theme="light"] #theme-btn .icon-moon { display: block; }
   font-weight: 600;
   letter-spacing: 0.02em;
   font-variant-numeric: tabular-nums;
-  opacity: 0.75;
 }
 
 /* Radar açıkken renk ölçeği katmanın hemen altında görünür. */
