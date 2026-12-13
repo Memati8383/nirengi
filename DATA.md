@@ -150,5 +150,3 @@ git push --force origin main
 ```
 
 Bu işlem yalnızca geçmişi kısaltır; çalışma ağacı ve son veri değişmez. Daha seyrek bir döngü istenirse `veri-toplama.yml` içindeki cron satırı `8,38 * * * *` yapılarak 30 dakikaya çıkarılabilir; büyüme yaklaşık üçte bir azalır.
-
-`.github/workflows/zamanlama-testi.yml` yalnızca GitHub'ın `schedule` kaydını sınayan tanı iş akışıdır; veri toplamaz ve artık gecikme manifestten ölçüldüğü için silinebilir.
