@@ -225,18 +225,13 @@ node --check docs/settlements.js
 - Workflow içinde **hiçbir secret yoktur**; yalnızca `contents: write` izni kullanılır.
 - `nirengi-collect` eşzamanlılık grubunu kullanır; aynı anda ikinci bir veri push'u olmaz.
 
-GitHub cron'u pratikte gecikebilir ve yoğun saatlerde tetiklemeleri düşürebilir. Bu yüzden arayüz "eski" etiketini gösterir ama son iyi veriyi asla gizlemez.
+### Zamanlama
 
-### Zamanlama sorunu (bilinen sınır)
+`schedule` tetikleyicisi bu depoda uzun süre hiç ateşlenmedi. Kayıt tazelendikten (yeni dosya adı, cron dakikası, varsayılan dala push) sonra ilk zamanlanmış koşu **2026-12-13T01:59:39Z**'de başarıyla tamamlandı (1 dk 34 s). Tur 14 kaynağı tazeledi ve `e634bc5` veri commit'ini üretti.
 
-Bu depoda GitHub'ın `schedule` tetikleyicisi henüz ateşlenmedi: depo oluşturulduğundan beri 0 zamanlanmış koşu var, oysa `workflow_dispatch` ve `repository_dispatch` sorunsuz çalışıyor. Bu bir YAML hatası değil; GitHub'ın paylaşımlı zamanlayıcısındaki bilinen bozulma:
+Kalan sınır GitHub'ın kendi zamanlayıcısı: doküman `schedule` olayını "en iyi çaba" olarak tanımlıyor, yoğun saatlerde gecikme ve düşen slot normal. İlk koşuda bu ölçüldü — tanı iş akışı `zamanlama-testi` (saatlik, `17 * * * *`) aynı dakikada 01:59:16Z'de çalıştı, yani 01:17 slotu **42 dakika gecikmeyle** geldi.
 
-- GitHub dokümanı `schedule` olayını "en iyi çaba" olarak tanımlar: yoğun saatlerde gecikebilir ve kuyruktaki işler düşebilir.
-- 2026 boyunca, özellikle 26 Ağustos 2026 kesintisinden sonra, birçok herkese açık depoda 4-10 saatlik gecikmeler ve tamamen düşen slotlar bildirildi; yeni ve düşük trafikli depolara daha düşük öncelik veriliyor.
-- Denenenler: iş akışını yeni dosya adıyla yeniden tanımlama, devre dışı bırakıp yeniden etkinleştirme, cron dakikasını değiştirme (`9,29,49 * * * *`) ve varsayılan dala push. Tanı için bağımsız bir `zamanlama-testi` iş akışı (saatlik, `17 * * * *`) eklendi; 48 saatlik izlemede o da kontrol edilir.
-- Hesabın `Memati8383` deposunda geçmişte 139 zamanlanmış koşu var; yani hesap düzeyinde kalıcı bir yasak görünmüyor. Sorun bu deponun/yeni depo kaydının zamanlayıcı durumunda.
-
-Kayıt tazelendikten sonra 48 saat izlenir. Hâlâ 0 koşu varsa GitHub Support'a iş akışı kimliği, varsayılan dal SHA'sı, beklenen UTC slotları ve boş `event=schedule` sonucuyla başvurulur; zamanlayıcı kuyruğunu yalnızca GitHub tarafı görebilir. O zamana kadar veri, `Actions → veri-toplama → Run workflow` ile elle yenilenir; site veri yaşını ve son koşu anını gösterir, son iyi veriyi silmez.
+Bu yüzden arayüz veri yaşına göre "eski" etiketi gösterir; son iyi veri asla gizlenmez, silinmez. Slot düşerse veri `Actions → veri-toplama → Run workflow` ile elle yenilenir.
 
 `.github/workflows/geo.yml` her ayın 1'inde yerleşim dizinini yeniler:
 
