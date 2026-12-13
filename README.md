@@ -145,6 +145,11 @@ Dosyalar boyut için dizi biçiminde sıkıştırılmıştır; tarayıcı bunlar
 | `failures`, `duration_ms` | Üst üste hata sayısı ve son çekimin süresi |
 | `stale_after_seconds` | Bu yaştan sonra "eski" sayılır |
 | `stale`, `optional`, `note`, `url` | Hesaplanan durum, isteğe bağlılık, not, kaynak bağlantısı |
+| `dispatch.event`, `dispatch.cron` | Koşuyu tetikleyen olay ve varsa cron ifadesi |
+| `dispatch.slot`, `dispatch.lag_seconds` | Planlanan slot ve koşunun kaç saniye gecikmeyle başladığı |
+| `dispatch.previous_run_at`, `dispatch.gap_seconds` | Önceki koşu ve iki koşu arasındaki gerçek süre |
+
+`dispatch` alanı yalnızca iş akışından gelen koşularda yazılır; elle tetiklemede `slot` ve `lag_seconds` boş kalır, `gap_seconds` yine ölçülür. `lag_seconds` GitHub zamanlayıcısının gecikmesidir (cron slotu → gerçek başlangıç), veri yaşı değildir.
 
 `generated_at` yalnızca kaynak durumu değiştiğinde ilerler; `last_run_at` her koşuda yenilenir. Sağlık paneli `last_run_at` 90 dakikadan eskiyse "toplayıcı durmuş olabilir" uyarısı verir, böylece "çalıştı ama yeni veri yok" ile "hiç çalışmadı" ayrılır.
 
@@ -215,9 +220,10 @@ node --check docs/settlements.js
 
 ## Otomasyon
 
-`.github/workflows/veri-toplama.yml` her 20 dakikada bir çalışır ve elle de tetiklenebilir:
+`.github/workflows/veri-toplama.yml` her 20 dakikada bir çalışır ve elle de tetiklenebilir. Tek tetikleyici zinciri GitHub Actions'tır: `schedule` cron'u ve `workflow_dispatch`. Dış zamanlayıcı, PAT veya `repository_dispatch` yoktur.
 
 - `FORCE` girdisi bekleme sürelerini yok sayar.
+- Koşu, planlanan cron slotuna göre gecikmesini manifestteki `dispatch.lag_seconds` alanına yazar.
 - Kaynaklar 6 iş parçacığıyla paralel toplanır; her kaynağın süresi manifestteki `duration_ms` alanına yazılır.
 - Tüm JSON dosyaları commit'ten önce doğrulanır.
 - Değişiklik varsa `chore(data): ...` mesajıyla `[skip ci]` olarak commit edilir.
@@ -232,6 +238,8 @@ node --check docs/settlements.js
 Kalan sınır GitHub'ın kendi zamanlayıcısı: doküman `schedule` olayını "en iyi çaba" olarak tanımlıyor, yoğun saatlerde gecikme ve düşen slot normal. İlk koşuda bu ölçüldü — tanı iş akışı `zamanlama-testi` (saatlik, `17 * * * *`) aynı dakikada 01:59:16Z'de çalıştı, yani 01:17 slotu **42 dakika gecikmeyle** geldi.
 
 Bu yüzden arayüz veri yaşına göre "eski" etiketi gösterir; son iyi veri asla gizlenmez, silinmez. Slot düşerse veri `Actions → veri-toplama → Run workflow` ile elle yenilenir.
+
+Gecikme artık tahminle değil ölçümle izlenir: her koşu planlanan cron slotunu gerçek başlangıçla karşılaştırıp `manifest.json` içindeki `dispatch` alanına yazar (`slot`, `lag_seconds`, ayrıca önceki koşuya göre `gap_seconds`). Birkaç slot sonra gecikme dağılımı ölçülüp `stale_after` eşikleri ve cron sıklığı gerçek teslimata göre ayarlanabilir; eşikler ölçüm olmadan gevşetilmez.
 
 `.github/workflows/geo.yml` her ayın 1'inde yerleşim dizinini yeniler:
 

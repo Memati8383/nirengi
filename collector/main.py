@@ -22,7 +22,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
-from collector import schema
+from collector import schedule, schema
 from collector.sources import (
     afad,
     airquality,
@@ -430,6 +430,9 @@ def build_manifest(old_manifest: dict, sources: list[dict]) -> tuple[dict, bool]
 
 
 def main(argv: list[str] | None = None) -> int:
+    # Gecikme ölçümü koşunun başlangıcına göre yapılır; toplama süresi
+    # (1-2 dk) gecikmeye eklenmesin.
+    run_started = schema.now_utc()
     parser = argparse.ArgumentParser(description="Nirengi veri toplayıcı")
     parser.add_argument("--only", help="virgülle ayrılmış kaynak kimlikleri")
     parser.add_argument("--force", action="store_true", help="min_interval beklemesini yok say")
@@ -522,8 +525,27 @@ def main(argv: list[str] | None = None) -> int:
     sources = [new_entries[source_id] for source_id in order]
     manifest, content_changed = build_manifest(old_manifest, sources)
 
+    # Tetikleyici bilgisi `generated_at`'i etkilemez: kaynak durumu değişmese
+    # de her koşuda yenilenir. Yerel/elle koşuda alan korunur, böylece son
+    # zamanlanmış turun gecikmesi kaybolmaz.
+    trigger = schedule.dispatch(
+        os.environ.get("NIRENGI_EVENT"),
+        os.environ.get("NIRENGI_CRON"),
+        started_at=run_started,
+        previous_run_at=old_manifest.get("last_run_at"),
+    )
+    if trigger:
+        manifest["dispatch"] = trigger
+    elif old_manifest.get("dispatch"):
+        manifest["dispatch"] = old_manifest["dispatch"]
+
     if args.dry_run:
         print(f"[dry-run] {len(sources)} kaynak, değişiklik: {content_changed}")
+        if trigger:
+            print(
+                f"[dry-run] tetik: {trigger['event']} "
+                f"slot={trigger['slot']} gecikme={trigger['lag_seconds']}s"
+            )
         return 0
 
     # Manifest her koşuda yazılır: `last_run_at` kalp atışıdır. İçerik

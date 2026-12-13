@@ -15,10 +15,6 @@ on:
         description: "Yaş beklemeden tüm kaynakları çek"
         type: boolean
         default: false
-  # İsteğe bağlı dış zamanlayıcı: PAT ile POST /dispatches {event_type: collect}.
-  # Token depoda tutulmaz; README'deki adımlara bakın.
-  repository_dispatch:
-    types: [collect]
 
 permissions:
   contents: write
@@ -51,6 +47,10 @@ jobs:
       - name: Veriyi topla
         env:
           FORCE: ${{ inputs.force == true && '--force' || '' }}
+          # Gecikme ölçümü: planlanan cron slotu ile gerçek başlangıç farkı
+          # manifestteki `dispatch` alanına yazılır.
+          NIRENGI_EVENT: ${{ github.event_name }}
+          NIRENGI_CRON: ${{ github.event.schedule }}
         run: python -m collector.main $FORCE --jobs 6
 
       - name: JSON dosyalarını doğrula
