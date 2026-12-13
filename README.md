@@ -231,11 +231,11 @@ DATA.md               veri sözleşmesi ve eşikler
 
 ### Zamanlama gerçeği
 
-GitHub'ın `schedule` tetikleyicisi "en iyi çaba" ile çalışır: yoğun saatlerde gecikme ve düşen slot normaldir. Bu depoda ölçülen ilk teslimat, 01:17 slotunun **42 dakika gecikmeyle** gelmesiydi. Bu yüzden:
+GitHub'ın `schedule` tetikleyicisi "en iyi çaba" ile çalışır; bu depoda ölçülen tablo dürüstçe şu: kayıt tazelendikten sonra ilk zamanlanmış koşu **2026-12-13T01:59:39Z**'de geldi (01:17 slotu, **42 dakika gecikme**), ardından gelen **15 saatte hiçbir zamanlanmış koşu teslim edilmedi**. Yani cron burada aralıklı çalışıyor ve varsayılmıyor. Bu yüzden:
 
 - her koşu, planlanan cron slotunu gerçek başlangıçla karşılaştırıp `manifest.json` içindeki `dispatch` alanına yazar (`slot`, `lag_seconds`, ayrıca önceki koşuya göre `gap_seconds`);
-- arayüz veri yaşına göre "eski" etiketi gösterir, son iyi veriyi asla gizlemez veya silmez;
-- slot düşerse veri **Actions → veri-toplama → Run workflow** ile elle yenilenir.
+- arayüz veri yaşına göre "eski" etiketi gösterir ve `last_run_at` 90 dakikayı geçince "toplayıcı durmuş olabilir" uyarısı verir; son iyi veriyi asla gizlemez veya silmez;
+- veri **Actions → veri-toplama → Run workflow** ile elle yenilenir; secret, PAT veya ücretli dış zamanlayıcı kullanılmaz.
 
 Gecikme ölçüldüğü için `stale_after` eşikleri ve cron sıklığı, gerçek teslimata göre veriyle ayarlanabilir; eşikler ölçüm olmadan gevşetilmez.
 
