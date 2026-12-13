@@ -83,7 +83,7 @@
     {
       id: "satellites", name: "Uydular", sourceId: "satellites", file: "satellites.json",
       group: "ulasim", kind: "satellites", icon: "satellite", color: "#ffd166",
-      defaultOn: true, staleAfter: 21600, sourceName: "CelesTrak", live: true
+      defaultOn: true, staleAfter: 64800, sourceName: "CelesTrak", live: true
     },
     {
       id: "traffic", name: "İstanbul trafiği", sourceId: "ibb_traffic", file: "ibb_traffic.json",

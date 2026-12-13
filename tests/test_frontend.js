@@ -160,3 +160,34 @@ test("ensureIndex arama dizinini yerinde değiştirmez", async () => {
   assert.equal(rows[0].length, 7);
   assert.equal(rows[0][7], undefined);
 });
+
+test("katman eskime eşikleri manifest ile aynı", () => {
+  const layersSandbox = { window: {} };
+  vm.createContext(layersSandbox);
+  vm.runInContext(
+    fs.readFileSync(path.join(__dirname, "..", "docs", "layers.js"), "utf8"),
+    layersSandbox,
+    { filename: "docs/layers.js" }
+  );
+  const { LAYERS } = layersSandbox.window.NIRENGI;
+  const manifest = JSON.parse(
+    fs.readFileSync(
+      path.join(__dirname, "..", "docs", "data", "manifest.json"),
+      "utf8"
+    )
+  );
+  const byId = new Map(manifest.sources.map((source) => [source.id, source]));
+  let checked = 0;
+  for (const layer of LAYERS) {
+    if (!layer.sourceId || !layer.staleAfter) continue;
+    const source = byId.get(layer.sourceId);
+    assert.ok(source, `manifest kaynağı yok: ${layer.sourceId}`);
+    assert.equal(
+      layer.staleAfter,
+      source.stale_after_seconds,
+      `${layer.id}: arayüz ${layer.staleAfter}s, toplayıcı ${source.stale_after_seconds}s`
+    );
+    checked += 1;
+  }
+  assert.ok(checked >= 16, `doğrulanan katman sayısı düşük: ${checked}`);
+});
